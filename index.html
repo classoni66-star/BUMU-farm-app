@@ -7,7 +7,7 @@
 <title>BUMU Farm Supply</title>
 <style>
 :root{--green:#1f7a3f;--green-d:#145c2e;--bg:#f4f6f4;--card:#fff;--ink:#1c2620;
---muted:#6b7a70;--line:#dde5df;--red:#c0392b;--amber:#b8860b;--blue:#1f5f8b}
+--muted:#6b7a70;--line:#dde5df;--red:#c0392b;--amber:#b8860b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 background:var(--bg);color:var(--ink);padding-bottom:76px;font-size:15px}
@@ -71,7 +71,6 @@ font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;color:#41524a}
   <p>Mayuge District &middot; Crop Farming Products</p>
 </header>
 
-<!-- ============ SHOP / ADVISORY ============ -->
 <section id="view-shop" class="view active">
   <div class="stat">
     <div><b id="stProducts">0</b><span>Products</span></div>
@@ -83,7 +82,6 @@ font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;color:#41524a}
   <div id="shopList"></div>
 </section>
 
-<!-- ============ PRODUCTS ============ -->
 <section id="view-products" class="view">
   <button class="btn full" id="btnAdd">＋ Add a new product</button>
 
@@ -132,11 +130,11 @@ font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;color:#41524a}
     <button class="btn grey full" type="button" id="btnCancel">Cancel</button>
   </form>
 
+  <input id="prodSearch" placeholder="🔍 Search products..." style="margin-top:10px">
   <h2>All products</h2>
   <div id="productList"></div>
 </section>
 
-<!-- ============ SALES ============ -->
 <section id="view-sales" class="view">
   <form id="saleForm" class="card">
     <h2>Record a sale</h2>
@@ -156,14 +154,13 @@ font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;color:#41524a}
       <span class="muted">Total</span>
       <strong class="price" id="saleTotal">UGX 0</strong>
     </div>
-    <button class="btn full" type="submit">✔ Record sale &amp; reduce stock</button>
+    <button class="btn full" type="submit">✔ Record sale &amp; update stock</button>
   </form>
 
   <h2>Sales history</h2>
   <div class="card" id="salesList"></div>
 </section>
 
-<!-- ============ STOCK ============ -->
 <section id="view-stock" class="view">
   <div class="stat">
     <div><b id="skUnits">0</b><span>Units in shop</span></div>
@@ -174,7 +171,7 @@ font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;color:#41524a}
 
   <h2>Backup &amp; data</h2>
   <div class="card">
-    <p class="small muted" style="margin-top:0">Export a backup file every week. If the phone is lost or cleared, the data is gone unless you have this file.</p>
+    <p class="small muted" style="margin-top:0">Data is saved on this device only. Export a backup every week — if the phone is lost or cleared, the data is gone without that file.</p>
     <button class="btn full" id="btnExport">⬇ Export backup file</button>
     <label style="margin-top:12px">Restore from backup
       <input id="importFile" type="file" accept=".json">
@@ -191,14 +188,26 @@ font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;color:#41524a}
 
 <script>
 /* =======================================================
-   BUMU FARM SUPPLY — data layer
+   BUMU FARM SUPPLY — full editable version
    ======================================================= */
 const K_P = 'bumu_products_v1';
 const K_S = 'bumu_sales_v1';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ugx = n => 'UGX ' + Number(n||0).toLocaleString('en-US');
+const todayKey = () => new Date().toISOString().slice(0,10);
+
 let products = [];
 let sales = [];
 let formPhoto = '';
+let editingSaleId = null;
+let shopQuery = '';
+let shopCat = 'All';
+let prodQuery = '';
 
+/* ---------- seed ---------- */
 function seedProducts(){
   return [
     {id:'BUMU-001',name:'WeedMaster 1L',category:'Herbicide',
@@ -252,64 +261,129 @@ function seedProducts(){
   ];
 }
 
-function saveAll(){
-  localStorage.setItem(K_P, JSON.stringify(products));
-  localStorage.setItem(K_S, JSON.stringify(sales));
-}
-function loadAll(){
-  try{ products = JSON.parse(localStorage.getItem(K_P)||'null') || seedProducts(); }
-  catch(e){ products = seedProducts(); }
-  try{ sales = JSON.parse(localStorage.getItem(K_S)||'null') || []; }
-  catch(e){ sales = []; }
+/* ---------- normalize + load ---------- */
+function normalizeProduct(p, i){
+  return {
+    id: p.id || ('BUMU-T' + (i+1)),
+    name: p.name || '',
+    category: p.category || 'Other',
+    symptoms: p.symptoms || '',
+    dosage: p.dosage || '',
+    frequency: p.frequency || '',
+    packSize: p.packSize || '',
+    buyPrice: Math.max(0, Number(p.buyPrice) || 0),
+    sellPrice: Math.max(0, Number(p.sellPrice) || 0),
+    stock: Number(p.stock) || 0,
+    reorder: Math.max(0, Number(p.reorder) || 0),
+    safety: p.safety || '',
+    photo: p.photo || ''
+  };
 }
 
-/* =======================================================
-   helpers
-   ======================================================= */
-const $ = s => document.querySelector(s);
-function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,
-  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function ugx(n){ return 'UGX ' + Number(n||0).toLocaleString('en-US'); }
-function todayKey(){ return new Date().toISOString().slice(0,10); }
+function loadAll(){
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(K_P)); } catch(e){ raw = null; }
+  products = Array.isArray(raw) ? raw.map(normalizeProduct) : seedProducts();
+
+  let rawS = null;
+  try { rawS = JSON.parse(localStorage.getItem(K_S)); } catch(e){ rawS = null; }
+  sales = Array.isArray(rawS) ? rawS.map(s => ({
+    id: s.id || ('S-' + Math.random().toString(36).slice(2)),
+    date: s.date || new Date().toISOString(),
+    productId: s.productId || '',
+    productName: s.productName || '',
+    qty: Number(s.qty) || 0,
+    price: Number(s.price) || 0,
+    total: Number(s.total) || (Number(s.qty)||0) * (Number(s.price)||0),
+    note: s.note || ''
+  })) : [];
+}
+
+function saveAll(){
+  try {
+    localStorage.setItem(K_P, JSON.stringify(products));
+    localStorage.setItem(K_S, JSON.stringify(sales));
+  } catch(e){
+    alert('Phone storage is full. Export a backup and delete some product photos to free space.');
+  }
+}
+
+/* ---------- helpers ---------- */
 function stockClass(p){
-  if(Number(p.stock) <= 0) return 'out';
-  if(Number(p.stock) <= Number(p.reorder)) return 'low';
+  const s = Number(p.stock) || 0;
+  if (s <= 0) return 'out';
+  if (s <= (Number(p.reorder) || 0)) return 'low';
   return 'ok';
 }
+
 function nextId(){
   let max = 0;
-  products.forEach(p=>{ const n = parseInt(String(p.id).replace(/\D/g,''),10)||0; if(n>max) max=n; });
-  return 'BUMU-' + String(max+1).padStart(3,'0');
+  products.forEach(p => {
+    const m = String(p.id).match(/^BUMU-(\d+)$/);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  return 'BUMU-' + String(max + 1).padStart(3, '0');
 }
 
-/* =======================================================
-   navigation
-   ======================================================= */
-document.querySelectorAll('.tab').forEach(t=>{
-  t.addEventListener('click', ()=> showView(t.dataset.view));
+function toast(msg){
+  const el = document.createElement('div');
+  el.textContent = msg;
+  el.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);' +
+    'background:#1f7a3f;color:#fff;padding:12px 18px;border-radius:10px;z-index:200;' +
+    'font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.25);max-width:90%;text-align:center;' +
+    'transition:opacity .3s';
+  document.body.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; }, 1700);
+  setTimeout(() => { el.remove(); }, 2100);
+}
+
+/* ---------- navigation ---------- */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => showView(t.dataset.view));
 });
+
 function showView(v){
-  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active', s.id==='view-'+v));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.view===v));
-  window.scrollTo(0,0);
-  if(v==='shop') renderShop();
-  if(v==='products') renderProducts();
-  if(v==='sales'){ fillSaleSelect(); renderSales(); }
-  if(v==='stock') renderStock();
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+  window.scrollTo(0, 0);
+  if (v === 'shop') renderShop();
+  if (v === 'products') renderProducts();
+  if (v === 'sales') { fillSaleSelect(); renderSales(); }
+  if (v === 'stock') renderStock();
 }
 
 /* =======================================================
-   SHOP / ADVISORY
+   RENDER ALL
    ======================================================= */
-let shopQuery = '';
-let shopCat = 'All';
+function renderAll(){
+  renderStats();
+  renderShop();
+  renderProducts();
+  renderStock();
+  fillSaleSelect();
+  renderSales();
+}
+
+/* ---------- SHOP ---------- */
+function renderStats(){
+  $('#stProducts').textContent = products.length;
+  $('#stLow').textContent = products.filter(p =>
+    (Number(p.stock) || 0) <= (Number(p.reorder) || 0)).length;
+  const today = todayKey();
+  const t = sales
+    .filter(s => (s.date || '').slice(0, 10) === today)
+    .reduce((a, s) => a + (Number(s.total) || 0), 0);
+  $('#stToday').textContent = t.toLocaleString('en-US');
+}
 
 function renderChips(){
-  const cats = ['All', ...new Set(products.map(p=>p.category))];
-  $('#shopChips').innerHTML = cats.map(c=>
-    `<div class="chip ${c===shopCat?'active':''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('');
-  $('#shopChips').querySelectorAll('.chip').forEach(ch=>{
-    ch.addEventListener('click', ()=>{ shopCat = ch.dataset.cat; renderShop(); });
+  const cats = ['All', ...new Set(products.map(p => p.category || 'Other'))];
+  if (!cats.includes(shopCat)) shopCat = 'All';
+  $('#shopChips').innerHTML = cats.map(c =>
+    `<div class="chip ${c === shopCat ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</div>`
+  ).join('');
+  $('#shopChips').querySelectorAll('.chip').forEach(ch => {
+    ch.addEventListener('click', () => { shopCat = ch.dataset.cat; renderShop(); });
   });
 }
 
@@ -317,23 +391,24 @@ function renderShop(){
   renderStats();
   renderChips();
   const q = shopQuery.trim().toLowerCase();
-  const list = products.filter(p=>{
-    if(shopCat !== 'All' && p.category !== shopCat) return false;
-    if(!q) return true;
-    return [p.name,p.symptoms,p.category,p.dosage,p.packSize].join(' ').toLowerCase().includes(q);
+  const list = products.filter(p => {
+    if (shopCat !== 'All' && (p.category || 'Other') !== shopCat) return false;
+    if (!q) return true;
+    return [p.name, p.symptoms, p.category, p.dosage, p.packSize]
+      .join(' ').toLowerCase().includes(q);
   });
   const el = $('#shopList');
-  if(!list.length){
+  if (!list.length){
     el.innerHTML = '<div class="empty">Nothing matches that word.<br>Try: weeds, worms, yellow, spots, holes.</div>';
     return;
   }
-  el.innerHTML = list.map(p=>`
+  el.innerHTML = list.map(p => `
     <div class="card">
       <div class="row">
         <strong>${esc(p.name)}</strong>
         <span class="badge ${stockClass(p)}">${p.stock} left</span>
       </div>
-      <div class="muted small">${esc(p.category)}${p.packSize ? ' • '+esc(p.packSize) : ''}</div>
+      <div class="muted small">${esc(p.category)}${p.packSize ? ' • ' + esc(p.packSize) : ''}</div>
       <div class="field"><span class="lbl">Farmer says</span><div>${esc(p.symptoms) || '—'}</div></div>
       <div class="field"><span class="lbl">Dosage</span><div>${esc(p.dosage) || '—'}</div></div>
       <div class="field"><span class="lbl">How often</span><div>${esc(p.frequency) || '—'}</div></div>
@@ -341,43 +416,54 @@ function renderShop(){
       ${p.photo ? `<div class="field"><img class="thumb" src="${p.photo}" alt="label"></div>` : ''}
       <div class="row" style="margin-top:10px">
         <strong class="price">${ugx(p.sellPrice)}</strong>
-        <button class="btn small" onclick="startSale('${p.id}')">Sell</button>
+        <span>
+          <button class="btn small grey" onclick="editProduct('${p.id}')">Edit</button>
+          <button class="btn small" onclick="startSale('${p.id}')">Sell</button>
+        </span>
       </div>
     </div>`).join('');
 }
 
-function renderStats(){
-  $('#stProducts').textContent = products.length;
-  $('#stLow').textContent = products.filter(p=>Number(p.stock) <= Number(p.reorder)).length;
-  const t = sales.filter(s=> s.date.slice(0,10) === todayKey())
-                 .reduce((a,s)=> a + Number(s.total||0), 0);
-  $('#stToday').textContent = t.toLocaleString('en-US');
-}
+$('#shopSearch').addEventListener('input', e => { shopQuery = e.target.value; renderShop(); });
 
-$('#shopSearch').addEventListener('input', e=>{ shopQuery = e.target.value; renderShop(); });
-
-/* =======================================================
-   PRODUCTS
-   ======================================================= */
+/* ---------- PRODUCTS ---------- */
 function renderProducts(){
   const el = $('#productList');
-  if(!products.length){ el.innerHTML = '<div class="empty">No products yet. Tap “Add a new product”.</div>'; return; }
-  el.innerHTML = products.map(p=>`
+  if (!products.length){
+    el.innerHTML = '<div class="empty">No products yet. Tap “＋ Add a new product”.</div>';
+    return;
+  }
+  const q = prodQuery.trim().toLowerCase();
+  const list = products.filter(p => {
+    if (!q) return true;
+    return [p.name, p.category, p.symptoms, p.dosage, p.packSize, p.id]
+      .join(' ').toLowerCase().includes(q);
+  });
+  if (!list.length){
+    el.innerHTML = '<div class="empty">No product matches that search.</div>';
+    return;
+  }
+  el.innerHTML = list.map(p => `
     <div class="card">
       <div class="row">
         <strong>${esc(p.name)}</strong>
         <span class="badge ${stockClass(p)}">${p.stock} left</span>
       </div>
-      <div class="muted small">${esc(p.id)} • ${esc(p.category)} • Buy ${ugx(p.buyPrice)} → Sell ${ugx(p.sellPrice)}</div>
-      <div class="row" style="margin-top:10px">
+      <div class="muted small">${esc(p.id)} • ${esc(p.category)}${p.packSize ? ' • ' + esc(p.packSize) : ''}</div>
+      <div class="muted small" style="margin-top:4px">Buy ${ugx(p.buyPrice)} → Sell ${ugx(p.sellPrice)}</div>
+      ${p.dosage ? `<div class="small" style="margin-top:4px"><b>Dose:</b> ${esc(p.dosage)}</div>` : ''}
+      <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px;justify-content:flex-start">
         <button class="btn small grey" onclick="editProduct('${p.id}')">Edit</button>
         <button class="btn small grey" onclick="restock('${p.id}')">＋ Restock</button>
+        <button class="btn small" onclick="startSale('${p.id}')">Sell</button>
         <button class="btn small red" onclick="delProduct('${p.id}')">Delete</button>
       </div>
     </div>`).join('');
 }
 
-$('#btnAdd').addEventListener('click', ()=> openForm(null));
+$('#prodSearch').addEventListener('input', e => { prodQuery = e.target.value; renderProducts(); });
+
+$('#btnAdd').addEventListener('click', () => openForm(null));
 $('#btnCancel').addEventListener('click', closeForm);
 
 function openForm(p){
@@ -396,9 +482,12 @@ function openForm(p){
   $('#pf-stock').value = p ? p.stock : 0;
   $('#pf-reorder').value = p ? p.reorder : 5;
   $('#pf-safety').value = p ? p.safety : '';
-  if(p && p.photo){ formPhoto = p.photo; $('#pf-preview').innerHTML = `<img class="thumb" src="${p.photo}" alt="label">`; }
+  if (p && p.photo){
+    formPhoto = p.photo;
+    $('#pf-preview').innerHTML = `<img class="thumb" src="${p.photo}" alt="label">`;
+  }
   $('#productForm').classList.remove('hidden');
-  $('#productForm').scrollIntoView({behavior:'smooth'});
+  $('#productForm').scrollIntoView({ behavior: 'smooth' });
 }
 
 function closeForm(){
@@ -407,13 +496,13 @@ function closeForm(){
   formPhoto = '';
 }
 
-$('#pf-photo-file').addEventListener('change', e=>{
+$('#pf-photo-file').addEventListener('change', e => {
   const f = e.target.files[0];
-  if(!f) return;
+  if (!f) return;
   const reader = new FileReader();
-  reader.onload = ev=>{
+  reader.onload = ev => {
     const img = new Image();
-    img.onload = ()=>{
+    img.onload = () => {
       const max = 320;
       const scale = Math.min(1, max / Math.max(img.width, img.height));
       const cv = document.createElement('canvas');
@@ -428,76 +517,93 @@ $('#pf-photo-file').addEventListener('change', e=>{
   reader.readAsDataURL(f);
 });
 
-$('#productForm').addEventListener('submit', e=>{
+$('#productForm').addEventListener('submit', e => {
   e.preventDefault();
   const id = $('#pf-id').value;
+  const name = $('#pf-name').value.trim();
+  if (!name){ alert('Product name is required.'); return; }
+  const sell = Number($('#pf-sell').value);
+  if (isNaN(sell) || sell < 0){ alert('Selling price must be 0 or more.'); return; }
+
   const data = {
-    name: $('#pf-name').value.trim(),
-    category: $('#pf-cat').value,
+    name: name,
+    category: $('#pf-cat').value || 'Other',
     symptoms: $('#pf-symp').value.trim(),
     dosage: $('#pf-dose').value.trim(),
     frequency: $('#pf-freq').value.trim(),
     packSize: $('#pf-pack').value.trim(),
-    buyPrice: Number($('#pf-buy').value) || 0,
-    sellPrice: Number($('#pf-sell').value) || 0,
+    buyPrice: Math.max(0, Number($('#pf-buy').value) || 0),
+    sellPrice: Math.max(0, sell),
     stock: Number($('#pf-stock').value) || 0,
-    reorder: Number($('#pf-reorder').value) || 0,
+    reorder: Math.max(0, Number($('#pf-reorder').value) || 0),
     safety: $('#pf-safety').value.trim(),
     photo: formPhoto || ''
   };
-  if(id){
-    const p = products.find(x=>x.id===id);
+
+  if (id){
+    const p = products.find(x => x.id === id);
+    if (!p){ alert('Product not found. It may have been deleted.'); closeForm(); renderAll(); return; }
     Object.assign(p, data);
+    toast('Product updated');
   } else {
-    products.push(Object.assign({id: nextId()}, data));
+    products.push(Object.assign({ id: nextId() }, data));
+    toast('New product added');
   }
   saveAll();
   closeForm();
-  renderProducts();
-  renderStats();
-  alert('Saved.');
+  renderAll();
 });
 
-function editProduct(id){ openForm(products.find(p=>p.id===id)); }
+function editProduct(id){
+  const p = products.find(x => x.id === id);
+  if (!p){ alert('Product not found.'); renderAll(); return; }
+  openForm(p);
+}
 
 function delProduct(id){
-  const p = products.find(x=>x.id===id);
-  if(!confirm(`Delete "${p.name}" permanently?`)) return;
-  products = products.filter(x=>x.id!==id);
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+  const hasSales = sales.some(s => s.productId === id);
+  const msg = hasSales
+    ? `Delete "${p.name}"?\n\nSales history will keep the name for the record, but the product disappears from the shop and stock.`
+    : `Delete "${p.name}" permanently?`;
+  if (!confirm(msg)) return;
+  products = products.filter(x => x.id !== id);
   saveAll();
-  renderProducts();
-  renderStats();
+  renderAll();
+  toast('Product deleted');
 }
 
 function restock(id){
-  const p = products.find(x=>x.id===id);
-  const n = prompt(`How many units of "${p.name}" are you adding?`, '10');
-  if(n === null) return;
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+  const n = prompt(`Add how many units of "${p.name}"?`, '10');
+  if (n === null) return;
   const qty = Number(n);
-  if(!qty || qty <= 0){ alert('Enter a number greater than zero.'); return; }
+  if (!qty || qty <= 0){ alert('Enter a number greater than zero.'); return; }
   p.stock = Number(p.stock) + qty;
   saveAll();
-  renderProducts();
-  renderStats();
-  alert(`Added ${qty}. ${p.name} now has ${p.stock} in stock.`);
+  renderAll();
+  toast(`Added ${qty} × ${p.name}. Now ${p.stock} in stock.`);
 }
 
-/* =======================================================
-   SALES
-   ======================================================= */
-function fillSaleSelect(selectedId){
+/* ---------- SALES ---------- */
+function fillSaleSelect(keepId){
   const sel = $('#sale-product');
+  const cur = keepId !== undefined ? keepId : sel.value;
   sel.innerHTML = '<option value="">— choose product —</option>' +
-    products.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.stock} left)</option>`).join('');
-  if(selectedId) sel.value = selectedId;
+    products.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${p.stock} left)</option>`).join('');
+  if (cur && products.some(p => p.id === cur)) sel.value = cur;
+  else sel.value = '';
 }
 
 function updateSalePrice(){
   const id = $('#sale-product').value;
-  const p = products.find(x=>x.id===id);
-  if(p) $('#sale-price').value = p.sellPrice;
+  const p = products.find(x => x.id === id);
+  if (p) $('#sale-price').value = p.sellPrice;
   updateSaleTotal();
 }
+
 function updateSaleTotal(){
   const qty = Number($('#sale-qty').value) || 0;
   const price = Number($('#sale-price').value) || 0;
@@ -508,23 +614,26 @@ $('#sale-product').addEventListener('change', updateSalePrice);
 $('#sale-qty').addEventListener('input', updateSaleTotal);
 $('#sale-price').addEventListener('input', updateSaleTotal);
 
-$('#saleForm').addEventListener('submit', e=>{
+$('#saleForm').addEventListener('submit', e => {
   e.preventDefault();
   const id = $('#sale-product').value;
-  const qty = Number($('#sale-qty').value);
-  const price = Number($('#sale-price').value);
-  if(!id){ alert('Choose a product first.'); return; }
-  if(!qty || qty < 1){ alert('Enter a quantity of 1 or more.'); return; }
-  if(!price || price < 0){ alert('Enter the selling price.'); return; }
+  if (!id){ alert('Choose a product first.'); return; }
+  const p = products.find(x => x.id === id);
+  if (!p){ alert('Product not found. It may have been deleted.'); fillSaleSelect(); return; }
 
-  const p = products.find(x=>x.id===id);
-  if(qty > p.stock){
-    if(!confirm(`Only ${p.stock} left in stock. Sell ${qty} anyway? Stock will go below zero.`)) return;
+  const qty = Number($('#sale-qty').value);
+  if (!qty || qty < 1){ alert('Quantity must be at least 1.'); return; }
+  const price = Number($('#sale-price').value);
+  if (isNaN(price) || price < 0){ alert('Price must be 0 or more.'); return; }
+
+  if (qty > p.stock){
+    if (!confirm(`Only ${p.stock} left in stock. Sell ${qty} anyway? Stock will go below zero.`)) return;
   }
+
   sales.push({
-    id: 'S-' + Date.now(),
+    id: 'S-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
     date: new Date().toISOString(),
-    productId: id,
+    productId: p.id,
     productName: p.name,
     qty: qty,
     price: price,
@@ -537,41 +646,101 @@ $('#saleForm').addEventListener('submit', e=>{
   $('#sale-qty').value = 1;
   $('#sale-note').value = '';
   updateSaleTotal();
-  fillSaleSelect();
-  renderSales();
-  renderStats();
-  alert(`Sale recorded.\n${p.name} × ${qty} = ${ugx(qty*price)}\nStock left: ${p.stock}`);
+  renderAll();
+  toast(`Sold ${p.name} × ${qty} = ${ugx(qty * price)}`);
 });
 
 function renderSales(){
   const el = $('#salesList');
-  if(!sales.length){ el.innerHTML = '<div class="empty">No sales recorded yet.</div>'; return; }
-  const recent = sales.slice().reverse().slice(0, 100);
-  el.innerHTML = recent.map(s=>`
-    <div class="saleItem">
+  if (!sales.length){
+    el.innerHTML = '<div class="empty">No sales recorded yet.</div>';
+    return;
+  }
+  const recent = sales.slice().reverse().slice(0, 200);
+  el.innerHTML = recent.map(s => {
+    if (s.id === editingSaleId){
+      return `<div class="saleItem">
+        <div class="row"><strong>${esc(s.productName)}</strong></div>
+        <div class="small muted">${new Date(s.date).toLocaleString()}</div>
+        <div class="row" style="gap:8px;margin-top:6px;align-items:flex-end">
+          <div style="flex:1"><label class="small" style="margin:0">Qty</label>
+            <input type="number" min="1" step="1" id="eq-${s.id}" value="${s.qty}"></div>
+          <div style="flex:1"><label class="small" style="margin:0">Price/unit</label>
+            <input type="number" min="0" step="100" id="ep-${s.id}" value="${s.price}"></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn small" onclick="saveSaleEdit('${s.id}')">Save</button>
+          <button class="btn small grey" onclick="cancelSaleEdit()">Cancel</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="saleItem">
       <div class="row">
         <strong>${esc(s.productName)} × ${s.qty}</strong>
         <strong class="price">${ugx(s.total)}</strong>
       </div>
       <div class="row muted small">
         <span>${new Date(s.date).toLocaleString()}</span>
-        <button class="btn small red" onclick="delSale('${s.id}')">Undo</button>
+        <span>
+          <button class="btn small grey" onclick="editSale('${s.id}')">Edit</button>
+          <button class="btn small red" onclick="delSale('${s.id}')">Undo</button>
+        </span>
       </div>
       ${s.note ? `<div class="small muted">${esc(s.note)}</div>` : ''}
-    </div>`).join('');
+    </div>`;
+  }).join('');
+}
+
+function editSale(id){
+  editingSaleId = id;
+  renderSales();
+}
+
+function cancelSaleEdit(){
+  editingSaleId = null;
+  renderSales();
+}
+
+function saveSaleEdit(id){
+  const s = sales.find(x => x.id === id);
+  if (!s){ editingSaleId = null; renderSales(); return; }
+  const qtyEl = document.getElementById('eq-' + id);
+  const priceEl = document.getElementById('ep-' + id);
+  if (!qtyEl || !priceEl){ editingSaleId = null; renderSales(); return; }
+
+  const qty = Number(qtyEl.value);
+  const price = Number(priceEl.value);
+  if (!qty || qty < 1){ alert('Quantity must be at least 1.'); return; }
+  if (isNaN(price) || price < 0){ alert('Price must be 0 or more.'); return; }
+
+  const p = products.find(x => x.id === s.productId);
+  const diff = qty - s.qty; /* positive = selling more, so stock drops further */
+
+  if (p && diff > 0 && diff > p.stock){
+    if (!confirm(`Only ${p.stock} left in stock. Continue? Stock will go below zero.`)) return;
+  }
+  if (p) p.stock = Number(p.stock) - diff;
+
+  s.qty = qty;
+  s.price = price;
+  s.total = qty * price;
+  editingSaleId = null;
+  saveAll();
+  renderAll();
+  toast('Sale updated');
 }
 
 function delSale(id){
-  const s = sales.find(x=>x.id===id);
-  if(!s) return;
-  if(!confirm(`Undo this sale of ${s.productName} × ${s.qty}? Stock will be returned.`)) return;
-  const p = products.find(x=>x.id===s.productId);
-  if(p) p.stock = Number(p.stock) + Number(s.qty);
-  sales = sales.filter(x=>x.id!==id);
+  const s = sales.find(x => x.id === id);
+  if (!s) return;
+  if (!confirm(`Undo this sale of ${s.productName} × ${s.qty}? Stock will be returned.`)) return;
+  const p = products.find(x => x.id === s.productId);
+  if (p) p.stock = Number(p.stock) + Number(s.qty);
+  sales = sales.filter(x => x.id !== id);
+  if (editingSaleId === id) editingSaleId = null;
   saveAll();
-  renderSales();
-  fillSaleSelect();
-  renderStats();
+  renderAll();
+  toast('Sale undone, stock returned');
 }
 
 function startSale(id){
@@ -583,70 +752,78 @@ function startSale(id){
   $('#sale-qty').focus();
 }
 
-/* =======================================================
-   STOCK
-   ======================================================= */
+/* ---------- STOCK ---------- */
 function renderStock(){
-  const units = products.reduce((a,p)=> a + Number(p.stock||0), 0);
-  const value = products.reduce((a,p)=> a + (Number(p.stock||0) * Number(p.buyPrice||0)), 0);
+  const units = products.reduce((a, p) => a + (Number(p.stock) || 0), 0);
+  const value = products.reduce((a, p) => a + ((Number(p.stock) || 0) * (Number(p.buyPrice) || 0)), 0);
   $('#skUnits').textContent = units.toLocaleString('en-US');
   $('#skValue').textContent = value.toLocaleString('en-US');
 
   const el = $('#stockList');
-  if(!products.length){ el.innerHTML = '<div class="empty">No products yet.</div>'; return; }
-  const sorted = products.slice().sort((a,b)=>{
-    const rank = p => Number(p.stock) <= 0 ? 0 : (Number(p.stock) <= Number(p.reorder) ? 1 : 2);
+  if (!products.length){
+    el.innerHTML = '<div class="empty">No products yet.</div>';
+    return;
+  }
+  const sorted = products.slice().sort((a, b) => {
+    const rank = p => {
+      const s = Number(p.stock) || 0;
+      if (s <= 0) return 0;
+      if (s <= (Number(p.reorder) || 0)) return 1;
+      return 2;
+    };
     return rank(a) - rank(b) || a.name.localeCompare(b.name);
   });
-  el.innerHTML = sorted.map(p=>`
+  el.innerHTML = sorted.map(p => `
     <div class="card">
       <div class="row">
         <strong>${esc(p.name)}</strong>
         <span class="badge ${stockClass(p)}">${p.stock} left</span>
       </div>
-      <div class="muted small">Reorder at ${p.reorder} • ${esc(p.packSize||'')} • ${ugx(p.sellPrice)}</div>
-      <button class="btn small grey" style="margin-top:8px" onclick="restock('${p.id}')">＋ Restock</button>
+      <div class="muted small">Reorder at ${p.reorder}${p.packSize ? ' • ' + esc(p.packSize) : ''} • Sell ${ugx(p.sellPrice)}</div>
+      <div class="row" style="margin-top:8px;gap:6px">
+        <button class="btn small grey" onclick="restock('${p.id}')">＋ Restock</button>
+        <button class="btn small grey" onclick="editProduct('${p.id}')">Edit</button>
+      </div>
     </div>`).join('');
 }
 
-/* =======================================================
-   BACKUP
-   ======================================================= */
-$('#btnExport').addEventListener('click', ()=>{
+/* ---------- BACKUP ---------- */
+$('#btnExport').addEventListener('click', () => {
   const data = { exported: new Date().toISOString(), products, sales };
-  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'bumu-backup-' + todayKey() + '.json';
   a.click();
   URL.revokeObjectURL(a.href);
+  toast('Backup file downloaded');
 });
 
-$('#importFile').addEventListener('change', e=>{
+$('#importFile').addEventListener('change', e => {
   const f = e.target.files[0];
-  if(!f) return;
+  if (!f) return;
   const r = new FileReader();
-  r.onload = ev=>{
-    try{
+  r.onload = ev => {
+    try {
       const d = JSON.parse(ev.target.result);
-      if(!d.products || !Array.isArray(d.products)) throw new Error('bad file');
-      if(!confirm('This will REPLACE all current products and sales with the backup. Continue?')) return;
-      products = d.products;
+      if (!d.products || !Array.isArray(d.products)) throw new Error('bad file');
+      if (!confirm('This will REPLACE all current products and sales with the backup. Continue?')) return;
+      products = d.products.map(normalizeProduct);
       sales = Array.isArray(d.sales) ? d.sales : [];
       saveAll();
-      renderShop(); renderProducts(); renderStock(); renderStats();
-      alert('Backup restored.');
-    }catch(err){ alert('That file is not a valid BUMU backup.'); }
+      renderAll();
+      toast('Backup restored');
+    } catch(err){
+      alert('That file is not a valid BUMU backup.');
+    }
   };
   r.readAsText(f);
 });
 
-/* =======================================================
-   start
-   ======================================================= */
+/* ---------- start ---------- */
 loadAll();
 saveAll();
-renderShop();
+renderAll();
 </script>
 </body>
   </html>
