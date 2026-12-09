@@ -97,6 +97,8 @@
         .btn-danger { background: var(--danger); color: white; width: 100%; }
         .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
         .btn-outline.active { background: var(--primary); color: white; }
+        .btn-warning { background: #f57c00; color: white; width: 100%; margin-top: 10px;}
+        .btn-warning:hover { background: #e65100; }
 
         /* Tables - Responsive */
         .table-responsive { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
@@ -120,6 +122,11 @@
         .checkbox-group { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; background: #fff3e0; padding: 10px; border-radius: 6px; border: 1px solid #ffe0b2;}
         .checkbox-group input { width: 20px; height: 20px; cursor: pointer;}
         .checkbox-group label { font-size: 0.9rem; color: #e65100; font-weight: 600; cursor: pointer;}
+
+        .admin-divider { text-align: center; color: #999; margin: 20px 0; font-size: 0.8rem; font-weight: 600; position: relative; }
+        .admin-divider::before, .admin-divider::after { content: ""; position: absolute; top: 50%; width: 40%; height: 1px; background: #ddd; }
+        .admin-divider::before { left: 0; }
+        .admin-divider::after { right: 0; }
 
         /* Utility */
         .text-profit { color: #1976d2; font-weight: 600; }
@@ -159,7 +166,6 @@
 
     <!-- SIDEBAR -->
     <div class="sidebar" id="sidebar">
-        <!-- SECRET TRIGGER: Click this title 5 times fast -->
         <div class="brand" id="secret-trigger">
             <h1>Godie Farm Supply</h1>
             <p>Management & POS System</p>
@@ -412,7 +418,7 @@
                 
                 <div class="form-group">
                     <label>Paste Daily Report Text</label>
-                    <textarea id="bulk-report-text" rows="6" placeholder="Date: 2025-08-15&#10;Sale: DAP (50kg), 2, 100000&#10;Sale: Urea, 5, 225000&#10;Expense: Transport, 15000&#10;Expense: Lunch, 5000" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+                    <textarea id="bulk-report-text" rows="5" placeholder="Date: 2025-08-15&#10;Sale: DAP (50kg), 2, 100000&#10;Sale: Urea, 5, 225000&#10;Expense: Transport, 15000" style="font-family: monospace; font-size: 0.85rem;"></textarea>
                 </div>
 
                 <div class="checkbox-group">
@@ -420,10 +426,19 @@
                     <label for="replace-data-checkbox">Replace existing data for this date</label>
                 </div>
 
-                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <div style="display: flex; gap: 10px;">
                     <button class="btn btn-primary" style="flex: 1;" onclick="parseBulkReport(this)">Process Report</button>
                     <button class="btn btn-outline" style="flex: 1;" onclick="closeModal('admin-modal')">Cancel</button>
                 </div>
+
+                <div class="admin-divider">OR</div>
+
+                <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
+                    Did you upload reports before setting your Inventory Buying Prices? Fix your inventory first, then click below to fix all past sales instantly.
+                </p>
+                <button class="btn btn-warning" onclick="recalculateAllProfits(this)">
+                    <i class="fas fa-sync-alt"></i> Recalculate All Past Profits
+                </button>
             </div>
 
             <div id="admin-preview-section">
@@ -443,63 +458,17 @@
     </div>
 
     <script>
-        // --- PWA INSTALLATION MAGIC (Icon + Manifest + Service Worker) ---
-        // 1. Generate a beautiful SVG icon for the Home Screen
-        const appIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-            <rect width="512" height="512" rx="100" fill="#2e7d32"/>
-            <path d="M256 120c-70 0-120 50-120 120 0 50 30 90 70 110v60a20 20 0 0 0 20 20h60a20 20 0 0 0 20-20v-60c40-20 70-60 70-110 0-70-50-120-120-120zm0 40a80 80 0 1 1 0 160 80 80 0 0 1 0-160z" fill="#fff"/>
-            <circle cx="256" cy="240" r="40" fill="#f57c00"/>
-            <path d="M256 320l-20-40h40l-20 40z" fill="#fff"/>
-        </svg>`;
+        // --- PWA INSTALLATION MAGIC ---
+        const appIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#2e7d32"/><path d="M256 120c-70 0-120 50-120 120 0 50 30 90 70 110v60a20 20 0 0 0 20 20h60a20 20 0 0 0 20-20v-60c40-20 70-60 70-110 0-70-50-120-120-120zm0 40a80 80 0 1 1 0 160 80 80 0 0 1 0-160z" fill="#fff"/><circle cx="256" cy="240" r="40" fill="#f57c00"/><path d="M256 320l-20-40h40l-20 40z" fill="#fff"/></svg>`;
         const iconDataUrl = 'data:image/svg+xml;base64,' + btoa(appIconSVG);
-
-        // 2. Create and Inject the Web App Manifest
-        const manifest = {
-            name: "Godie Farm Supply",
-            short_name: "Godie Farm",
-            description: "Offline POS and Management System for Godie Farm Supply",
-            start_url: window.location.href,
-            display: "standalone",
-            background_color: "#ffffff",
-            theme_color: "#2e7d32",
-            icons: [
-                { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
-                { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
-            ]
-        };
-        
+        const manifest = { name: "Godie Farm Supply", short_name: "Godie Farm", start_url: window.location.href, display: "standalone", background_color: "#ffffff", theme_color: "#2e7d32", icons: [{ src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" }, { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }] };
         const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
         const manifestURL = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.createElement('link');
-        manifestLink.rel = 'manifest';
-        manifestLink.href = manifestURL;
-        document.head.appendChild(manifestLink);
-
-        // Set Apple Touch Icon
-        const appleIcon = document.createElement('link');
-        appleIcon.rel = 'apple-touch-icon';
-        appleIcon.href = iconDataUrl;
-        document.head.appendChild(appleIcon);
-
-        // 3. Register a simple Service Worker for offline installation
+        const manifestLink = document.createElement('link'); manifestLink.rel = 'manifest'; manifestLink.href = manifestURL; document.head.appendChild(manifestLink);
+        const appleIcon = document.createElement('link'); appleIcon.rel = 'apple-touch-icon'; appleIcon.href = iconDataUrl; document.head.appendChild(appleIcon);
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                const swCode = `
-                    self.addEventListener('install', (e) => { self.skipWaiting(); });
-                    self.addEventListener('activate', (e) => { e.waitUntil(clients.claim()); });
-                    self.addEventListener('fetch', (e) => {
-                        e.respondWith(
-                            caches.match(e.request).then((response) => {
-                                return response || fetch(e.request).then((fetchRes) => {
-                                    return caches.open('godie-cache-v1').then((cache) => {
-                                        cache.put(e.request, fetchRes.clone());
-                                        return fetchRes;
-                                    });
-                                });
-                            }).catch(() => { /* Offline fallback if needed */ })
-                        );
-                    });
-                `;
+                const swCode = `self.addEventListener('install', (e) => { self.skipWaiting(); }); self.addEventListener('activate', (e) => { e.waitUntil(clients.claim()); }); self.addEventListener('fetch', (e) => { e.respondWith(caches.match(e.request).then((response) => { return response || fetch(e.request).then((fetchRes) => { return caches.open('godie-cache-v1').then((cache) => { cache.put(e.request, fetchRes.clone()); return fetchRes; }); }); }).catch(() => { })); });`;
                 const swBlob = new Blob([swCode], {type: 'application/javascript'});
                 const swURL = URL.createObjectURL(swBlob);
                 navigator.serviceWorker.register(swURL).catch(err => console.log('SW registration failed:', err));
@@ -511,21 +480,18 @@
         let currentReportFilter = 'today';
         let pendingBulkAction = null; 
 
-        // --- MOBILE SIDEBAR ---
         function toggleSidebar() {
             document.getElementById('sidebar').classList.toggle('open');
             document.getElementById('menu-overlay').classList.toggle('active');
         }
 
-        // --- STATE MANAGEMENT ---
         function loadState() {
-            const saved = localStorage.getItem('godieFarmStateV5');
-            if (saved) {
-                state = JSON.parse(saved);
-            } else {
+            const saved = localStorage.getItem('godieFarmStateV7');
+            if (saved) { state = JSON.parse(saved); } 
+            else {
                 state.inventory = [
-                    { id: 1, name: 'DAP (50kg)', buyPrice: 45000, sellPrice: 50000, stock: 20 },
-                    { id: 2, name: 'Urea', buyPrice: 40000, sellPrice: 45000, stock: 15 },
+                    { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
+                    { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
                     { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
                 ];
                 saveState();
@@ -533,7 +499,7 @@
         }
 
         function saveState() {
-            localStorage.setItem('godieFarmStateV5', JSON.stringify(state));
+            localStorage.setItem('godieFarmStateV7', JSON.stringify(state));
             updateUI();
         }
 
@@ -568,7 +534,6 @@
             const todSalesAmt = todaySales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const todProfitAmt = todaySales.reduce((sum, s) => sum + s.totalProfit, 0);
             const todExpAmt = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
-            
             const currentCashToday = todSalesAmt - todExpAmt;
 
             document.getElementById('dash-sales').innerText = todSalesAmt.toLocaleString();
@@ -576,7 +541,6 @@
             document.getElementById('dash-expenses').innerText = todExpAmt.toLocaleString();
             document.getElementById('dash-fund').innerText = currentCashToday.toLocaleString();
 
-            // Recent Transactions
             const recentTbody = document.getElementById('recent-transactions');
             recentTbody.innerHTML = '';
             const allTrans = [...todaySales.map(s => ({...s, type: 'Sale'})), ...todayExpenses.map(e => ({...e, type: 'Expense'}))].reverse();
@@ -586,47 +550,32 @@
             } else {
                 allTrans.forEach(t => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td><span style="color: ${t.type === 'Sale' ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${t.type}</span></td>
-                        <td>${t.itemName || t.desc}</td>
-                        <td>${(t.totalRevenue || t.amount).toLocaleString()}</td>
-                    `;
+                    tr.innerHTML = `<td><span style="color: ${t.type === 'Sale' ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${t.type}</span></td><td>${t.itemName || t.desc}</td><td>${(t.totalRevenue || t.amount).toLocaleString()}</td>`;
                     recentTbody.appendChild(tr);
                 });
             }
 
-            // Inventory Table
             const invTbody = document.getElementById('inventory-list');
             invTbody.innerHTML = '';
             state.inventory.forEach(item => {
                 const profitMargin = item.sellPrice - item.buyPrice;
                 const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td><strong>${item.name}</strong></td>
-                    <td>${item.buyPrice.toLocaleString()}</td>
-                    <td>${item.sellPrice.toLocaleString()}</td>
-                    <td class="${profitMargin >= 0 ? 'text-profit' : 'text-danger'}">${profitMargin.toLocaleString()}</td>
-                    <td><span style="background: ${item.stock > 5 ? '#e8f5e9' : '#ffebee'}; color: ${item.stock > 5 ? '#2e7d32' : '#d32f2f'}; padding: 4px 8px; border-radius: 4px; font-weight:600;">${item.stock}</span></td>
-                `;
+                tr.innerHTML = `<td><strong>${item.name}</strong></td><td>${item.buyPrice.toLocaleString()}</td><td>${item.sellPrice.toLocaleString()}</td><td class="${profitMargin >= 0 ? 'text-profit' : 'text-danger'}">${profitMargin.toLocaleString()}</td><td><span style="background: ${item.stock > 5 ? '#e8f5e9' : '#ffebee'}; color: ${item.stock > 5 ? '#2e7d32' : '#d32f2f'}; padding: 4px 8px; border-radius: 4px; font-weight:600;">${item.stock}</span></td>`;
                 invTbody.appendChild(tr);
             });
 
-            // Populate Sale Dropdown
             const saleSelect = document.getElementById('sale-item');
             saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
             state.inventory.forEach(item => {
-                if (item.stock > 0) {
-                    saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`;
-                }
+                if (item.stock > 0) { saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`; }
             });
 
-            // Today's Logs
             const salesTbody = document.getElementById('sales-list');
             salesTbody.innerHTML = '';
             if(todaySales.length === 0) salesTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">No sales today.</td></tr>';
             todaySales.forEach(sale => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${sale.itemName}</td><td>${sale.qty}</td><td>${sale.totalRevenue.toLocaleString()}</td><td class="text-profit">${sale.totalProfit.toLocaleString()}</td>`;
+                tr.innerHTML = `<td>${sale.itemName}</td><td>${sale.qty}</td><td>${sale.totalRevenue.toLocaleString()}</td><td class="${sale.totalProfit >= 0 ? 'text-profit' : 'text-danger'}">${sale.totalProfit.toLocaleString()}</td>`;
                 salesTbody.appendChild(tr);
             });
 
@@ -643,7 +592,6 @@
             generateReport(currentReportFilter);
         }
 
-        // --- MONTH DROPDOWN & REPORTS ---
         function populateMonthDropdown() {
             const select = document.getElementById('report-month-select');
             const currentVal = select.value;
@@ -688,8 +636,7 @@
                 filteredExpenses = state.expenses.filter(e => isThisWeek(e.date));
                 reportLabel = "This Week";
             } else if (filter === 'all') {
-                filteredSales = state.sales;
-                filteredExpenses = state.expenses;
+                filteredSales = state.sales; filteredExpenses = state.expenses;
                 reportLabel = "All Time";
             } else if (filter.startsWith('month_')) {
                 const targetMonth = filter.replace('month_', '');
@@ -724,14 +671,7 @@
                     const displayDate = new Date(log.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
                     const isSale = log.type === 'Sale';
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td>${displayDate}</td>
-                        <td><span style="color: ${isSale ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${log.type}</span></td>
-                        <td>${log.desc}</td>
-                        <td>${log.qty}</td>
-                        <td class="${isSale ? 'text-profit' : 'text-danger'}">${log.amount.toLocaleString()}</td>
-                        <td class="text-profit">${isSale ? log.profit.toLocaleString() : '-'}</td>
-                    `;
+                    tr.innerHTML = `<td>${displayDate}</td><td><span style="color: ${isSale ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${log.type}</span></td><td>${log.desc}</td><td>${log.qty}</td><td class="${isSale ? 'text-profit' : 'text-danger'}">${log.amount.toLocaleString()}</td><td class="${log.profit >= 0 ? 'text-profit' : 'text-danger'}">${isSale ? log.profit.toLocaleString() : '-'}</td>`;
                     logsTbody.appendChild(tr);
                 });
             }
@@ -747,8 +687,7 @@
                 filteredSales = state.sales.filter(s => isThisWeek(s.date));
                 filteredExpenses = state.expenses.filter(e => isThisWeek(e.date));
             } else if (currentReportFilter === 'all') {
-                filteredSales = state.sales;
-                filteredExpenses = state.expenses;
+                filteredSales = state.sales; filteredExpenses = state.expenses;
             } else if (currentReportFilter.startsWith('month_')) {
                 const targetMonth = currentReportFilter.replace('month_', '');
                 filteredSales = state.sales.filter(s => getMonthKey(s.date) === targetMonth);
@@ -782,7 +721,6 @@
             document.body.removeChild(link);
         }
 
-        // --- NAVIGATION & BASIC FORMS ---
         function switchTab(tabId, element) {
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
             document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
@@ -795,15 +733,8 @@
 
         document.getElementById('inventory-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            state.inventory.push({ 
-                id: Date.now(), 
-                name: document.getElementById('inv-name').value, 
-                buyPrice: parseFloat(document.getElementById('inv-buy').value), 
-                sellPrice: parseFloat(document.getElementById('inv-sell').value), 
-                stock: parseInt(document.getElementById('inv-stock').value) 
-            });
-            saveState();
-            e.target.reset();
+            state.inventory.push({ id: Date.now(), name: document.getElementById('inv-name').value, buyPrice: parseFloat(document.getElementById('inv-buy').value), sellPrice: parseFloat(document.getElementById('inv-sell').value), stock: parseInt(document.getElementById('inv-stock').value) });
+            saveState(); e.target.reset();
         });
 
         document.getElementById('sales-form').addEventListener('submit', (e) => {
@@ -811,49 +742,26 @@
             const itemId = parseInt(document.getElementById('sale-item').value);
             const qty = parseInt(document.getElementById('sale-qty').value);
             const invItem = state.inventory.find(i => i.id === itemId);
-            
             if (invItem && invItem.stock >= qty) {
                 invItem.stock -= qty;
-                state.sales.push({ 
-                    id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, 
-                    totalRevenue: invItem.sellPrice * qty, 
-                    totalProfit: (invItem.sellPrice - invItem.buyPrice) * qty, 
-                    date: new Date().toISOString() 
-                });
-                saveState();
-                e.target.reset();
+                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: invItem.sellPrice * qty, totalProfit: (invItem.sellPrice - invItem.buyPrice) * qty, date: new Date().toISOString() });
+                saveState(); e.target.reset();
             } else { alert('Not enough stock!'); }
         });
 
         document.getElementById('expense-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            state.expenses.push({ 
-                id: Date.now(), 
-                desc: document.getElementById('exp-desc').value, 
-                amount: parseFloat(document.getElementById('exp-amount').value), 
-                date: new Date().toISOString() 
-            });
-            saveState();
-            e.target.reset();
+            state.expenses.push({ id: Date.now(), desc: document.getElementById('exp-desc').value, amount: parseFloat(document.getElementById('exp-amount').value), date: new Date().toISOString() });
+            saveState(); e.target.reset();
         });
 
-        // --- HIDDEN ADMIN TRICK & LOGIC ---
         let clickCount = 0, clickTimer;
         document.getElementById('secret-trigger').addEventListener('click', () => {
-            clickCount++;
-            clearTimeout(clickTimer); 
-            clickTimer = setTimeout(() => { clickCount = 0; }, 800);
-            if (clickCount === 5) {
-                clickCount = 0;
-                resetAdminModal();
-                document.getElementById('admin-modal').classList.add('active');
-            }
+            clickCount++; clearTimeout(clickTimer); clickTimer = setTimeout(() => { clickCount = 0; }, 800);
+            if (clickCount === 5) { clickCount = 0; resetAdminModal(); document.getElementById('admin-modal').classList.add('active'); }
         });
 
-        function closeModal(id) {
-            document.getElementById(id).classList.remove('active');
-            resetAdminModal();
-        }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); resetAdminModal(); }
 
         function resetAdminModal() {
             document.getElementById('admin-input-section').style.display = 'block';
@@ -863,13 +771,38 @@
             pendingBulkAction = null;
         }
 
+        // --- RECALCULATE ALL PROFITS ---
+        function recalculateAllProfits(btnElement) {
+            if(!confirm("This will scan all past sales and recalculate their profit based on your CURRENT Inventory Buying Prices. Do you want to proceed?")) return;
+
+            const originalText = btnElement.innerHTML;
+            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+            btnElement.disabled = true;
+
+            setTimeout(() => {
+                let updatedCount = 0;
+                state.sales.forEach(sale => {
+                    const invItem = state.inventory.find(i => i.id === sale.itemId || i.name.toLowerCase() === sale.itemName.toLowerCase());
+                    if (invItem) {
+                        // Calculate unit sell price based on what was actually collected
+                        const unitSellPrice = sale.totalRevenue / sale.qty;
+                        // Recalculate profit based on current buy price
+                        sale.totalProfit = (unitSellPrice - invItem.buyPrice) * sale.qty;
+                        updatedCount++;
+                    }
+                });
+
+                saveState();
+                btnElement.innerHTML = originalText;
+                btnElement.disabled = false;
+                alert(`Success! ${updatedCount} sales records have been recalculated with accurate profit margins.`);
+                closeModal('admin-modal');
+            }, 1000);
+        }
+
         function parseBulkReport(btnElement) {
             const text = document.getElementById('bulk-report-text').value.trim();
-            
-            if (!text) {
-                alert('Please paste some text first.');
-                return;
-            }
+            if (!text) { alert('Please paste some text first.'); return; }
 
             const originalText = btnElement.innerHTML;
             btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
@@ -881,6 +814,8 @@
                 let parsedSales = [];
                 let parsedExpenses = [];
                 let foundDateString = "Today's Date (Default)";
+                let hasNegativeProfit = false;
+                let totalDayProfit = 0;
 
                 const dateRegex = /date[:\s]+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
                 
@@ -894,12 +829,7 @@
                     }
                 }
 
-                if (isNaN(parsedDate.getTime())) {
-                    alert("Invalid date format found. Please use YYYY-MM-DD or DD/MM/YYYY.");
-                    btnElement.innerHTML = originalText;
-                    btnElement.disabled = false;
-                    return;
-                }
+                if (isNaN(parsedDate.getTime())) { alert("Invalid date format found. Please use YYYY-MM-DD or DD/MM/YYYY."); btnElement.innerHTML = originalText; btnElement.disabled = false; return; }
 
                 lines.forEach(line => {
                     const cleanLine = line.trim();
@@ -909,11 +839,9 @@
                     
                     if (lowerLine.includes('sale') || lowerLine.includes('sold')) {
                         const numbers = cleanLine.match(/\d+(\.\d+)?/g);
-                        
                         if (numbers && numbers.length >= 2) {
                             const qty = parseFloat(numbers[numbers.length - 2]);
                             const totalAmount = parseFloat(numbers[numbers.length - 1]);
-                            
                             let itemName = cleanLine.replace(/sale:?|sold:?/i, '').replace(numbers[numbers.length - 2], '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
                             
                             let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
@@ -921,18 +849,15 @@
                             let profit = 0;
                             if (invItem) {
                                 profit = (totalAmount / qty - invItem.buyPrice) * qty;
+                                if(profit < 0) hasNegativeProfit = true;
                             } else {
                                 invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: totalAmount/qty, sellPrice: totalAmount/qty, stock: 0 };
                                 state.inventory.push(invItem);
+                                profit = 0;
                             }
 
-                            parsedSales.push({
-                                itemId: invItem.id,
-                                itemName: invItem.name,
-                                qty: qty,
-                                totalRevenue: totalAmount,
-                                totalProfit: profit
-                            });
+                            totalDayProfit += profit;
+                            parsedSales.push({ itemId: invItem.id, itemName: invItem.name, qty: qty, totalRevenue: totalAmount, totalProfit: profit });
                         }
                     } 
                     else if (lowerLine.includes('expense') || lowerLine.includes('spent') || lowerLine.includes('bought')) {
@@ -941,7 +866,6 @@
                             const amount = parseFloat(numbers[numbers.length - 1]);
                             let desc = cleanLine.replace(/expense:?|spent:?|bought:?/i, '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
                             if (!desc) desc = "General Expense";
-
                             parsedExpenses.push({ desc, amount });
                         }
                     }
@@ -956,26 +880,25 @@
                 if (parsedExpenses.length === 0) previewHTML += `None found.<br>`;
                 parsedExpenses.forEach(e => previewHTML += `- ${e.desc} (UGX ${e.amount.toLocaleString()})<br>`);
 
-                if (parsedSales.length === 0 && parsedExpenses.length === 0) {
-                    alert("Could not find any 'Sale:' or 'Expense:' lines. Please check the format.");
-                    btnElement.innerHTML = originalText;
-                    btnElement.disabled = false;
-                    return;
+                previewHTML += `<br><hr style="border-top:1px solid #c8e6c9; margin:10px 0;">`;
+                previewHTML += `<strong>Estimated Daily Profit:</strong> <span style="color: ${totalDayProfit < 0 ? 'red' : 'green'}; font-weight:bold;">UGX ${totalDayProfit.toLocaleString()}</span><br>`;
+                
+                if (hasNegativeProfit) {
+                    previewHTML += `<br><span style="color:#d32f2f; font-size:0.8rem; font-weight:600;">⚠️ Warning: Some items are selling for LESS than their Inventory Buying Price. Please check your Inventory tab or use the 'Recalculate' button after saving.</span>`;
                 }
 
-                pendingBulkAction = {
-                    date: parsedDate.toISOString(),
-                    normalizedDate: normalizeDate(parsedDate),
-                    sales: parsedSales,
-                    expenses: parsedExpenses
-                };
+                if (parsedSales.length === 0 && parsedExpenses.length === 0) {
+                    alert("Could not find any 'Sale:' or 'Expense:' lines. Please check the format.");
+                    btnElement.innerHTML = originalText; btnElement.disabled = false; return;
+                }
+
+                pendingBulkAction = { date: parsedDate.toISOString(), normalizedDate: normalizeDate(parsedDate), sales: parsedSales, expenses: parsedExpenses };
 
                 document.getElementById('admin-preview-text').innerHTML = previewHTML;
                 document.getElementById('admin-input-section').style.display = 'none';
                 document.getElementById('admin-preview-section').style.display = 'block';
                 
-                btnElement.innerHTML = originalText;
-                btnElement.disabled = false;
+                btnElement.innerHTML = originalText; btnElement.disabled = false;
             }, 800);
         }
 
@@ -998,42 +921,22 @@
 
                 pendingBulkAction.sales.forEach(newSale => {
                     const invItem = state.inventory.find(i => i.id === newSale.itemId);
-                    if (invItem) {
-                        invItem.stock -= newSale.qty;
-                    }
-                    
-                    state.sales.push({
-                        id: Date.now() + Math.random(),
-                        itemId: newSale.itemId,
-                        itemName: newSale.itemName,
-                        qty: newSale.qty,
-                        totalRevenue: newSale.totalRevenue,
-                        totalProfit: newSale.totalProfit,
-                        date: targetDateISO
-                    });
+                    if (invItem) { invItem.stock -= newSale.qty; }
+                    state.sales.push({ id: Date.now() + Math.random(), itemId: newSale.itemId, itemName: newSale.itemName, qty: newSale.qty, totalRevenue: newSale.totalRevenue, totalProfit: newSale.totalProfit, date: targetDateISO });
                 });
 
                 pendingBulkAction.expenses.forEach(newExp => {
-                    state.expenses.push({
-                        id: Date.now() + Math.random(),
-                        desc: newExp.desc,
-                        amount: newExp.amount,
-                        date: targetDateISO
-                    });
+                    state.expenses.push({ id: Date.now() + Math.random(), desc: newExp.desc, amount: newExp.amount, date: targetDateISO });
                 });
 
-                saveState();
-                btnElement.innerHTML = originalText;
-                btnElement.disabled = false;
-                closeModal('admin-modal');
+                saveState(); btnElement.innerHTML = originalText; btnElement.disabled = false; closeModal('admin-modal');
                 alert(`Report successfully ${isReplace ? 'replaced' : 'added'} for that date!`);
             }, 600);
         }
 
-        // --- INIT ---
         document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         loadState();
         updateUI();
     </script>
 </body>
-        </html>
+            </html>
