@@ -2,12 +2,20 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Godie Farm Supply - POS & Reports</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Godie Farm Supply</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#2e7d32">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Godie Farm">
+
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
     <style>
         :root {
             --primary: #2e7d32;
@@ -22,7 +30,7 @@
             --border-radius: 12px;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent;}
         body { background-color: var(--bg); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
 
         /* --- SIDEBAR --- */
@@ -103,11 +111,6 @@
         .modal { background: var(--white); padding: 25px; border-radius: var(--border-radius); width: 100%; max-width: 600px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;}
         .modal h2 { margin-bottom: 20px; color: var(--primary); font-size: 1.2rem; }
         .modal .close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 1.5rem; margin-top: -10px; }
-        
-        .admin-upload-area { border: 2px dashed #ccc; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 20px; cursor: pointer; transition: all 0.2s; background: #fafafa; }
-        .admin-upload-area:hover { border-color: var(--primary); background: #f0f7f1; }
-        .admin-upload-area i { font-size: 2rem; color: var(--primary); margin-bottom: 10px; }
-        #file-name-display { font-size: 0.85rem; color: var(--primary); margin-top: 10px; font-weight: 600; }
 
         /* Admin Preview Box */
         #admin-preview-box { display: none; background: #e8f5e9; border: 1px solid #c8e6c9; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
@@ -402,10 +405,9 @@
             <span class="close-btn" onclick="closeModal('admin-modal')">&times;</span>
             <h2><i class="fas fa-user-shield"></i> Admin Portal</h2>
             
-            <!-- INPUT SECTION -->
             <div id="admin-input-section">
                 <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
-                    Paste a full day's report below to upload it. The system will extract the date, sales, and expenses.
+                    Paste a full day's report below. The system will extract the date, sales, and expenses.
                 </p>
                 
                 <div class="form-group">
@@ -424,7 +426,6 @@
                 </div>
             </div>
 
-            <!-- PREVIEW & CONFIRM SECTION (Hidden by default) -->
             <div id="admin-preview-section">
                 <div id="admin-preview-box">
                     <p style="font-size: 0.85rem; color: #555; margin-bottom: 5px;">System Understood:</p>
@@ -442,10 +443,73 @@
     </div>
 
     <script>
+        // --- PWA INSTALLATION MAGIC (Icon + Manifest + Service Worker) ---
+        // 1. Generate a beautiful SVG icon for the Home Screen
+        const appIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="100" fill="#2e7d32"/>
+            <path d="M256 120c-70 0-120 50-120 120 0 50 30 90 70 110v60a20 20 0 0 0 20 20h60a20 20 0 0 0 20-20v-60c40-20 70-60 70-110 0-70-50-120-120-120zm0 40a80 80 0 1 1 0 160 80 80 0 0 1 0-160z" fill="#fff"/>
+            <circle cx="256" cy="240" r="40" fill="#f57c00"/>
+            <path d="M256 320l-20-40h40l-20 40z" fill="#fff"/>
+        </svg>`;
+        const iconDataUrl = 'data:image/svg+xml;base64,' + btoa(appIconSVG);
+
+        // 2. Create and Inject the Web App Manifest
+        const manifest = {
+            name: "Godie Farm Supply",
+            short_name: "Godie Farm",
+            description: "Offline POS and Management System for Godie Farm Supply",
+            start_url: window.location.href,
+            display: "standalone",
+            background_color: "#ffffff",
+            theme_color: "#2e7d32",
+            icons: [
+                { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+            ]
+        };
+        
+        const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = manifestURL;
+        document.head.appendChild(manifestLink);
+
+        // Set Apple Touch Icon
+        const appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon';
+        appleIcon.href = iconDataUrl;
+        document.head.appendChild(appleIcon);
+
+        // 3. Register a simple Service Worker for offline installation
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                const swCode = `
+                    self.addEventListener('install', (e) => { self.skipWaiting(); });
+                    self.addEventListener('activate', (e) => { e.waitUntil(clients.claim()); });
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(
+                            caches.match(e.request).then((response) => {
+                                return response || fetch(e.request).then((fetchRes) => {
+                                    return caches.open('godie-cache-v1').then((cache) => {
+                                        cache.put(e.request, fetchRes.clone());
+                                        return fetchRes;
+                                    });
+                                });
+                            }).catch(() => { /* Offline fallback if needed */ })
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], {type: 'application/javascript'});
+                const swURL = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swURL).catch(err => console.log('SW registration failed:', err));
+            });
+        }
+
         // --- GLOBAL VARIABLES ---
         let state = { inventory: [], sales: [], expenses: [] };
         let currentReportFilter = 'today';
-        let pendingBulkAction = null; // Stores parsed data before confirmation
+        let pendingBulkAction = null; 
 
         // --- MOBILE SIDEBAR ---
         function toggleSidebar() {
@@ -489,7 +553,6 @@
             const d = new Date(dateStr);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         }
-        // Helper to normalize dates for comparison (ignores time)
         function normalizeDate(dateStr) {
             const d = new Date(dateStr);
             return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -675,7 +738,6 @@
         }
 
         function downloadReportCSV() {
-            // (Same CSV logic)
             const today = new Date();
             let filteredSales = [], filteredExpenses = [];
             if (currentReportFilter === 'today') {
@@ -801,7 +863,6 @@
             pendingBulkAction = null;
         }
 
-        // THE SMART BULK PARSER
         function parseBulkReport(btnElement) {
             const text = document.getElementById('bulk-report-text').value.trim();
             
@@ -816,12 +877,11 @@
 
             setTimeout(() => {
                 const lines = text.split('\n');
-                let parsedDate = new Date(); // Default to today
+                let parsedDate = new Date(); 
                 let parsedSales = [];
                 let parsedExpenses = [];
                 let foundDateString = "Today's Date (Default)";
 
-                // 1. Extract Date
                 const dateRegex = /date[:\s]+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
                 
                 for (let i = 0; i < lines.length; i++) {
@@ -829,7 +889,7 @@
                     if (dateMatch) {
                         parsedDate = new Date(dateMatch[1]);
                         foundDateString = parsedDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-                        lines.splice(i, 1); // Remove date line from further parsing
+                        lines.splice(i, 1); 
                         break;
                     }
                 }
@@ -841,37 +901,27 @@
                     return;
                 }
 
-                // 2. Parse Sales and Expenses
                 lines.forEach(line => {
                     const cleanLine = line.trim();
                     if (!cleanLine) return;
 
                     const lowerLine = cleanLine.toLowerCase();
                     
-                    // Look for "sale:" or "sold:"
                     if (lowerLine.includes('sale') || lowerLine.includes('sold')) {
-                        // Split by commas or spaces: "Sale: DAP (50kg), 2, 100000"
-                        const parts = cleanLine.split(/[,:]|\s{2,}/).map(p => p.trim()).filter(p => p);
-                        
-                        // Try to find quantity (number) and total amount (last number)
                         const numbers = cleanLine.match(/\d+(\.\d+)?/g);
                         
                         if (numbers && numbers.length >= 2) {
                             const qty = parseFloat(numbers[numbers.length - 2]);
                             const totalAmount = parseFloat(numbers[numbers.length - 1]);
                             
-                            // Item name is everything before the first number
                             let itemName = cleanLine.replace(/sale:?|sold:?/i, '').replace(numbers[numbers.length - 2], '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
                             
-                            // Try to match with inventory
                             let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
                             
-                            // If item exists, calculate profit. If not, assume it's a generic item with 0 profit
                             let profit = 0;
                             if (invItem) {
                                 profit = (totalAmount / qty - invItem.buyPrice) * qty;
                             } else {
-                                // Create it in inventory if it doesn't exist (safety fallback)
                                 invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: totalAmount/qty, sellPrice: totalAmount/qty, stock: 0 };
                                 state.inventory.push(invItem);
                             }
@@ -885,7 +935,6 @@
                             });
                         }
                     } 
-                    // Look for "expense:" or "spent:"
                     else if (lowerLine.includes('expense') || lowerLine.includes('spent') || lowerLine.includes('bought')) {
                         const numbers = cleanLine.match(/\d+(\.\d+)?/g);
                         if (numbers) {
@@ -898,7 +947,6 @@
                     }
                 });
 
-                // Preview Generation
                 let previewHTML = `<strong>Date:</strong> ${foundDateString}<br><br>`;
                 previewHTML += `<strong>Sales (${parsedSales.length}):</strong><br>`;
                 if (parsedSales.length === 0) previewHTML += `None found.<br>`;
@@ -915,7 +963,6 @@
                     return;
                 }
 
-                // Save to global pending action
                 pendingBulkAction = {
                     date: parsedDate.toISOString(),
                     normalizedDate: normalizeDate(parsedDate),
@@ -932,7 +979,6 @@
             }, 800);
         }
 
-        // CONFIRM & SAVE BULK DATA
         function confirmBulkUpdate(btnElement) {
             if (!pendingBulkAction) return;
 
@@ -945,13 +991,11 @@
             const targetDateISO = pendingBulkAction.date;
 
             setTimeout(() => {
-                // 1. Handle Replacing (Delete old data for this specific day)
                 if (isReplace) {
                     state.sales = state.sales.filter(s => normalizeDate(s.date) !== targetDateNormalized);
                     state.expenses = state.expenses.filter(e => normalizeDate(e.date) !== targetDateNormalized);
                 }
 
-                // 2. Add New Sales and Update Stock
                 pendingBulkAction.sales.forEach(newSale => {
                     const invItem = state.inventory.find(i => i.id === newSale.itemId);
                     if (invItem) {
@@ -969,7 +1013,6 @@
                     });
                 });
 
-                // 3. Add New Expenses
                 pendingBulkAction.expenses.forEach(newExp => {
                     state.expenses.push({
                         id: Date.now() + Math.random(),
@@ -993,4 +1036,4 @@
         updateUI();
     </script>
 </body>
-    </html>
+        </html>
