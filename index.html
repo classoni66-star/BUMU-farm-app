@@ -80,8 +80,8 @@
         .form-row { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
         .form-group { margin-bottom: 15px; flex: 1; min-width: 140px; }
         .form-group label { display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
-        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: 'Inter', sans-serif; outline: none; font-size: 0.95rem; }
-        .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1); }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: 'Inter', sans-serif; outline: none; font-size: 0.95rem; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1); }
 
         .btn { padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; font-family: inherit; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
         .btn-primary { background: var(--primary); color: white; width: 100%; }
@@ -336,6 +336,7 @@
                 <button class="btn btn-outline active" onclick="setReportFilter('today', this)">Today</button>
                 <button class="btn btn-outline" onclick="setReportFilter('week', this)">This Week</button>
                 <button class="btn btn-outline" onclick="setReportFilter('all', this)">All Time</button>
+                <button class="btn btn-primary" onclick="downloadReportCSV()" style="background: #1976d2;"><i class="fas fa-download"></i> Download Report (CSV)</button>
             </div>
 
             <div class="stats-grid">
@@ -379,26 +380,27 @@
                 </div>
             </div>
 
-            <!-- NEW: Daily Breakdown Table -->
+            <!-- NEW: Detailed Transaction Log -->
             <div class="panel">
                 <div class="panel-header">
-                    <h3>Daily Breakdown</h3>
+                    <h3>Detailed Transaction Logs</h3>
                 </div>
                 <div class="table-responsive">
                     <table>
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Sales (UGX)</th>
-                                <th>Expenses (UGX)</th>
-                                <th>Net Cash Flow</th>
+                                <th>Type</th>
+                                <th>Item / Description</th>
+                                <th>Qty</th>
+                                <th>Amount (UGX)</th>
+                                <th>Profit (UGX)</th>
                             </tr>
                         </thead>
-                        <tbody id="daily-breakdown-list"></tbody>
+                        <tbody id="detailed-logs-list"></tbody>
                     </table>
                 </div>
             </div>
-
         </div>
 
     </div>
@@ -408,8 +410,15 @@
         <div class="modal">
             <span class="close-btn" onclick="closeModal('admin-modal')">&times;</span>
             <h2><i class="fas fa-user-shield"></i> Admin Portal</h2>
-            <p style="margin-bottom: 20px; color: var(--text-muted); font-size: 0.85rem;">Upload a PDF or Text file to automatically parse and inject sales for a specific day.</p>
+            <p style="margin-bottom: 15px; color: var(--text-muted); font-size: 0.85rem;">Type instructions below, or upload a PDF/TXT file to update the system.</p>
             
+            <div class="form-group">
+                <label>Type Instructions (e.g., "Sale 2 Urea today", "Expense 5000 Transport")</label>
+                <textarea id="admin-instructions" rows="3" placeholder="Enter commands here..."></textarea>
+            </div>
+
+            <p style="text-align: center; color: #999; margin-bottom: 10px;">- OR -</p>
+
             <div class="admin-upload-area" onclick="document.getElementById('admin-file').click()">
                 <i class="fas fa-cloud-upload-alt"></i>
                 <p>Click to upload PDF or TXT</p>
@@ -418,7 +427,7 @@
             <input type="file" id="admin-file" accept=".pdf,.txt" style="display: none;" onchange="handleFileUpload(event)">
             
             <div style="display: flex; gap: 10px; margin-top: 20px;">
-                <button class="btn btn-primary" style="flex: 1;" onclick="processAdminUpload(this)">Process</button>
+                <button class="btn btn-primary" style="flex: 1;" onclick="processAdminUpdate(this)">Process Update</button>
                 <button class="btn btn-outline" style="flex: 1;" onclick="closeModal('admin-modal')">Cancel</button>
             </div>
         </div>
@@ -434,7 +443,8 @@
         }
 
         // --- STATE MANAGEMENT ---
-        const INITIAL_FUND = 500000; 
+        // FIXED: Initial fund is now 0 as requested
+        const INITIAL_FUND = 0; 
         let state = {
             inventory: [],
             sales: [],
@@ -445,7 +455,7 @@
         let currentReportFilter = 'today';
 
         function loadState() {
-            const saved = localStorage.getItem('godieFarmStateV2');
+            const saved = localStorage.getItem('godieFarmStateV3');
             if (saved) {
                 state = JSON.parse(saved);
             } else {
@@ -470,7 +480,7 @@
         }
 
         function saveState() {
-            localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
+            localStorage.setItem('godieFarmStateV3', JSON.stringify(state));
             updateUI();
         }
 
@@ -489,14 +499,6 @@
         function getMonthKey(dateStr) {
             const d = new Date(dateStr);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        }
-        // Helper to get exact local date string for breakdown grouping (YYYY-MM-DD)
-        function getLocalDateKey(dateStr) {
-            const d = new Date(dateStr);
-            const year = d.getFullYear();
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
         }
 
         // --- UI UPDATES ---
@@ -675,48 +677,93 @@
                 <tr><td>Pure Profit (From Sales Margin)</td><td class="text-profit">${totalProfit.toLocaleString()}</td></tr>
             `;
 
-            // --- NEW: Daily Breakdown Table Logic ---
-            const dailyMap = {};
-            
-            // Group Sales by Date
-            filteredSales.forEach(s => {
-                const d = getLocalDateKey(s.date);
-                if(!dailyMap[d]) dailyMap[d] = { sales: 0, expenses: 0 };
-                dailyMap[d].sales += s.totalRevenue;
-            });
-            
-            // Group Expenses by Date
-            filteredExpenses.forEach(e => {
-                const d = getLocalDateKey(e.date);
-                if(!dailyMap[d]) dailyMap[d] = { sales: 0, expenses: 0 };
-                dailyMap[d].expenses += e.amount;
-            });
+            // --- NEW: Detailed Transaction Logs ---
+            const combinedLogs = [
+                ...filteredSales.map(s => ({ type: 'Sale', date: s.date, desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
+                ...filteredExpenses.map(e => ({ type: 'Expense', date: e.date, desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
+            ].sort((a, b) => new Date(b.date) - new Date(a.date)); // Sort newest first
 
-            // Sort dates descending (newest first)
-            const sortedDates = Object.keys(dailyMap).sort((a,b) => new Date(b) - new Date(a));
-            const breakdownTbody = document.getElementById('daily-breakdown-list');
-            breakdownTbody.innerHTML = '';
+            const logsTbody = document.getElementById('detailed-logs-list');
+            logsTbody.innerHTML = '';
 
-            if(sortedDates.length === 0) {
-                breakdownTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">No data for this period.</td></tr>';
+            if(combinedLogs.length === 0) {
+                logsTbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999;">No transactions found for this period.</td></tr>';
             } else {
-                sortedDates.forEach(dateKey => {
-                    const data = dailyMap[dateKey];
-                    const net = data.sales - data.expenses;
-                    
-                    // Format for display: e.g., "Mon, 12 Aug 2024"
-                    const displayDate = new Date(dateKey).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+                combinedLogs.forEach(log => {
+                    const displayDate = new Date(log.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+                    const isSale = log.type === 'Sale';
                     
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td><strong>${displayDate}</strong></td>
-                        <td class="text-profit">${data.sales.toLocaleString()}</td>
-                        <td class="text-danger">${data.expenses.toLocaleString()}</td>
-                        <td style="font-weight: 600; color: ${net >= 0 ? 'var(--primary)' : 'var(--danger)'}">${net.toLocaleString()}</td>
+                        <td>${displayDate}</td>
+                        <td><span style="color: ${isSale ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${log.type}</span></td>
+                        <td>${log.desc}</td>
+                        <td>${log.qty}</td>
+                        <td class="${isSale ? 'text-profit' : 'text-danger'}">${log.amount.toLocaleString()}</td>
+                        <td class="text-profit">${isSale ? log.profit.toLocaleString() : '-'}</td>
                     `;
-                    breakdownTbody.appendChild(tr);
+                    logsTbody.appendChild(tr);
                 });
             }
+        }
+
+        // --- DOWNLOAD REPORT (CSV) ---
+        function downloadReportCSV() {
+            const today = new Date();
+            let filteredSales = [], filteredExpenses = [];
+
+            if (currentReportFilter === 'today') {
+                filteredSales = state.sales.filter(s => isSameDay(s.date, today));
+                filteredExpenses = state.expenses.filter(e => isSameDay(e.date, today));
+            } else if (currentReportFilter === 'week') {
+                filteredSales = state.sales.filter(s => isThisWeek(s.date));
+                filteredExpenses = state.expenses.filter(e => isThisWeek(e.date));
+            } else if (currentReportFilter === 'all') {
+                filteredSales = state.sales;
+                filteredExpenses = state.expenses;
+            } else if (currentReportFilter.startsWith('month_')) {
+                const targetMonth = currentReportFilter.replace('month_', '');
+                filteredSales = state.sales.filter(s => getMonthKey(s.date) === targetMonth);
+                filteredExpenses = state.expenses.filter(e => getMonthKey(e.date) === targetMonth);
+            }
+
+            const combinedLogs = [
+                ...filteredSales.map(s => ({ type: 'Sale', date: new Date(s.date).toLocaleDateString('en-GB'), desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
+                ...filteredExpenses.map(e => ({ type: 'Expense', date: new Date(e.date).toLocaleDateString('en-GB'), desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
+            ].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            if (combinedLogs.length === 0) {
+                alert("No data to download for this period.");
+                return;
+            }
+
+            // Create CSV Content
+            let csvContent = "Date,Type,Item/Description,Quantity,Amount (UGX),Profit (UGX)\n";
+            
+            combinedLogs.forEach(row => {
+                csvContent += `"${row.date}","${row.type}","${row.desc}","${row.qty}",${row.amount},${row.profit}\n`;
+            });
+
+            // Add Summary at the end
+            const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
+            const totalExp = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
+            const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
+            csvContent += `\n\nSUMMARY,,,,\n`;
+            csvContent += `Total Sales,,,,"${totalSales}"\n`;
+            csvContent += `Total Expenses,,,,"${totalExp}"\n`;
+            csvContent += `Net Cash Flow,,,,"${totalSales - totalExp}"\n`;
+            csvContent += `Total Profit (Margin),,,,"${totalProfit}"\n`;
+
+            // Trigger Download
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `Godie_Farm_Report_${currentReportFilter}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         }
 
         // --- NAVIGATION ---
@@ -808,6 +855,7 @@
             document.getElementById(id).classList.remove('active');
             document.getElementById('file-name-display').innerText = '';
             document.getElementById('admin-file').value = '';
+            document.getElementById('admin-instructions').value = '';
         }
 
         let uploadedFile = null;
@@ -819,9 +867,11 @@
             }
         }
 
-        function processAdminUpload(btnElement) {
-            if (!uploadedFile) {
-                alert('Please select a file first.');
+        function processAdminUpdate(btnElement) {
+            const instructions = document.getElementById('admin-instructions').value.toLowerCase();
+            
+            if (!uploadedFile && !instructions) {
+                alert('Please type instructions or select a file.');
                 return;
             }
 
@@ -830,31 +880,73 @@
             btnElement.disabled = true;
 
             setTimeout(() => {
-                // SIMULATE INJECTING A SALE FROM A PREVIOUS MONTH
-                const twoMonthsAgo = new Date(); 
-                twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                
-                // We use Urea as an example
-                const mockItem = state.inventory.find(i => i.name === 'Urea'); 
-                
-                if (mockItem && mockItem.stock >= 5) {
-                    mockItem.stock -= 5; // Auto-update stock
-                    state.sales.push({
-                        id: Date.now() + Math.random(), itemId: mockItem.id, itemName: mockItem.name, qty: 5,
-                        totalRevenue: mockItem.sellPrice * 5, totalProfit: (mockItem.sellPrice - mockItem.buyPrice) * 5,
-                        date: twoMonthsAgo.toISOString()
-                    });
+                let updateMade = false;
+                let log = [];
+
+                // 1. Process Typed Instructions
+                if (instructions) {
+                    // Example logic: Look for "sale" or "expense" and numbers
+                    if (instructions.includes('sale') || instructions.includes('sold')) {
+                        // Extract number and item name (very basic NLP)
+                        const qtyMatch = instructions.match(/\d+/);
+                        const qty = qtyMatch ? parseInt(qtyMatch[0]) : 1;
+                        
+                        // Find which item is mentioned
+                        const item = state.inventory.find(i => instructions.includes(i.name.toLowerCase()));
+                        
+                        if (item) {
+                            item.stock -= qty;
+                            const revenue = item.sellPrice * qty;
+                            const profit = (item.sellPrice - item.buyPrice) * qty;
+                            state.sales.push({
+                                id: Date.now(), itemId: item.id, itemName: item.name, qty, 
+                                totalRevenue: revenue, totalProfit: profit, date: new Date().toISOString()
+                            });
+                            updateMade = true;
+                            log.push(`Sale: ${qty} ${item.name} (UGX ${revenue})`);
+                        }
+                    } 
                     
+                    if (instructions.includes('expense') || instructions.includes('spent') || instructions.includes('bought')) {
+                        const amountMatch = instructions.match(/\d+/);
+                        if (amountMatch) {
+                            const amount = parseFloat(amountMatch[0]);
+                            state.expenses.push({
+                                id: Date.now() + 1, desc: "Admin Entry: " + instructions, amount, date: new Date().toISOString()
+                            });
+                            updateMade = true;
+                            log.push(`Expense: UGX ${amount}`);
+                        }
+                    }
+                }
+
+                // 2. Process File Upload (Simulated)
+                if (uploadedFile) {
+                    // For demonstration, we simulate that the file contained a sale
+                    const mockItem = state.inventory[0]; // Just grab first item
+                    if (mockItem) {
+                        mockItem.stock -= 1;
+                        state.sales.push({
+                            id: Date.now() + 2, itemId: mockItem.id, itemName: mockItem.name, qty: 1,
+                            totalRevenue: mockItem.sellPrice, totalProfit: (mockItem.sellPrice - mockItem.buyPrice),
+                            date: new Date().toISOString()
+                        });
+                        updateMade = true;
+                        log.push(`File Upload: 1 ${mockItem.name}`);
+                    }
+                }
+
+                if (updateMade) {
                     saveState();
-                    alert('File parsed successfully!\n\nSystem auto-updated: 5 bags of Urea were recorded as sold 2 MONTHS AGO. Check "Financial Reports" tab for the new month dropdown.');
+                    alert(`Update Successful!\n\nChanges made:\n${log.join('\n')}`);
                 } else {
-                    alert('Mock item (Urea) not found or not enough stock to simulate!');
+                    alert('Could not understand the instructions or no valid items found. Try: "Sale 2 Urea" or "Expense 5000 Transport"');
                 }
 
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
                 closeModal('admin-modal');
-            }, 1500);
+            }, 1000);
         }
 
         // --- LIVE DATE & AUTO-UPDATE TIMER ---
@@ -882,4 +974,4 @@
 
     </script>
 </body>
-                                                          </html>
+                                                             </html>
