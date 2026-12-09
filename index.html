@@ -3,9 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Godie Farm Supply - POS & Reports</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>Godie Farm Supply - Offline POS</title>
     <style>
         :root {
             --primary: #2e7d32;
@@ -20,7 +18,8 @@
             --border-radius: 12px;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        /* System Fonts for 100% Offline capability */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
         body { background-color: var(--bg); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
 
         /* --- SIDEBAR --- */
@@ -35,9 +34,8 @@
         .nav-links { list-style: none; padding: 20px 10px; flex: 1; overflow-y: auto; }
         .nav-links li { margin-bottom: 5px; }
         .nav-links a { display: flex; align-items: center; padding: 12px 15px; text-decoration: none; color: var(--text-main); border-radius: 8px; transition: all 0.2s ease; cursor: pointer; font-weight: 500; font-size: 0.95rem; }
-        .nav-links a i { margin-right: 12px; width: 20px; text-align: center; color: var(--text-muted); }
+        .nav-links a span.icon { margin-right: 12px; font-size: 1.2rem; }
         .nav-links a:hover, .nav-links a.active { background: #e8f5e9; color: var(--primary); }
-        .nav-links a.active i { color: var(--primary); }
 
         /* Overlay for mobile menu */
         .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 99; display: none; opacity: 0; transition: opacity 0.3s ease; }
@@ -47,7 +45,7 @@
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; margin-left: 260px; width: calc(100% - 260px); transition: all 0.3s ease; }
         .header { padding: 15px 20px; background: var(--white); box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 50; }
         .header-left { display: flex; align-items: center; gap: 15px; }
-        .menu-toggle { display: none; font-size: 1.5rem; color: var(--primary); cursor: pointer; background: none; border: none; }
+        .menu-toggle { display: none; font-size: 1.5rem; color: var(--primary); cursor: pointer; background: none; border: none; font-weight: bold; }
         .header h2 { font-size: 1.2rem; font-weight: 600; color: var(--text-main); }
         .header .date-box { font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: 6px; }
 
@@ -61,14 +59,14 @@
         .stat-card { background: var(--white); padding: 20px; border-radius: var(--border-radius); box-shadow: var(--shadow); position: relative; overflow: hidden; }
         .stat-card h3 { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; }
         .stat-card .value { font-size: 1.5rem; font-weight: 700; color: var(--text-main); }
-        .stat-card i { position: absolute; right: 15px; bottom: 15px; font-size: 2.5rem; opacity: 0.1; }
+        .stat-card .watermark { position: absolute; right: 15px; bottom: 10px; font-size: 2.5rem; opacity: 0.1; }
         
-        .stat-card.sales i, .stat-card.sales .value { color: var(--primary); }
-        .stat-card.expenses i, .stat-card.expenses .value { color: var(--danger); }
-        .stat-card.profit i, .stat-card.profit .value { color: #1976d2; }
+        .stat-card.sales .value { color: var(--primary); }
+        .stat-card.expenses .value { color: var(--danger); }
+        .stat-card.profit .value { color: #1976d2; }
         .stat-card.fund { background: var(--primary); }
         .stat-card.fund h3, .stat-card.fund .value { color: white; }
-        .stat-card.fund i { color: white; opacity: 0.2; }
+        .stat-card.fund .watermark { color: white; opacity: 0.2; }
 
         /* Panels & Forms */
         .panel { background: var(--white); border-radius: var(--border-radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 25px; }
@@ -78,7 +76,7 @@
         .form-row { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
         .form-group { margin-bottom: 15px; flex: 1; min-width: 140px; }
         .form-group label { display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
-        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: 'Inter', sans-serif; outline: none; font-size: 0.95rem; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: inherit; outline: none; font-size: 0.95rem; }
         .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1); }
 
         .btn { padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; font-family: inherit; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -100,10 +98,10 @@
         .modal-overlay.active { display: flex; }
         .modal { background: var(--white); padding: 25px; border-radius: var(--border-radius); width: 100%; max-width: 500px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
         .modal h2 { margin-bottom: 20px; color: var(--primary); font-size: 1.2rem; }
-        .modal .close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 1.5rem; margin-top: -10px; }
+        .modal .close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 1.5rem; margin-top: -10px; font-weight: bold;}
         .admin-upload-area { border: 2px dashed #ccc; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 20px; cursor: pointer; transition: all 0.2s; background: #fafafa; }
         .admin-upload-area:hover { border-color: var(--primary); background: #f0f7f1; }
-        .admin-upload-area i { font-size: 2rem; color: var(--primary); margin-bottom: 10px; }
+        .admin-upload-area .icon { font-size: 2rem; margin-bottom: 10px; }
         #file-name-display { font-size: 0.85rem; color: var(--primary); margin-top: 10px; font-weight: 600; }
 
         /* Utility */
@@ -145,14 +143,14 @@
         <!-- SECRET TRIGGER: Click this title 5 times fast -->
         <div class="brand" id="secret-trigger">
             <h1>Godie Farm Supply</h1>
-            <p>Management & POS System</p>
+            <p>Offline Management System</p>
         </div>
         <ul class="nav-links">
-            <li><a class="active" onclick="switchTab('dashboard', this)"><i class="fas fa-chart-pie"></i> Dashboard</a></li>
-            <li><a onclick="switchTab('inventory', this)"><i class="fas fa-boxes"></i> Inventory</a></li>
-            <li><a onclick="switchTab('sales', this)"><i class="fas fa-shopping-cart"></i> Record Sale</a></li>
-            <li><a onclick="switchTab('expenses', this)"><i class="fas fa-money-bill-wave"></i> Expenses</a></li>
-            <li><a onclick="switchTab('reports', this)"><i class="fas fa-file-invoice"></i> Financial Reports</a></li>
+            <li><a class="active" onclick="switchTab('dashboard', this)"><span class="icon">📊</span> Dashboard</a></li>
+            <li><a onclick="switchTab('inventory', this)"><span class="icon">📦</span> Inventory</a></li>
+            <li><a onclick="switchTab('sales', this)"><span class="icon">🛒</span> Record Sale</a></li>
+            <li><a onclick="switchTab('expenses', this)"><span class="icon">💸</span> Expenses</a></li>
+            <li><a onclick="switchTab('reports', this)"><span class="icon">📄</span> Financial Reports</a></li>
         </ul>
     </div>
 
@@ -160,11 +158,11 @@
     <div class="main-content">
         <div class="header">
             <div class="header-left">
-                <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
                 <h2 id="page-title">Dashboard</h2>
             </div>
             <div class="date-box">
-                <i class="fas fa-calendar-alt"></i> <span id="current-date"></span>
+                📅 <span id="current-date"></span>
             </div>
         </div>
 
@@ -174,22 +172,22 @@
                 <div class="stat-card sales">
                     <h3>Today's Sales</h3>
                     <div class="value">UGX <span id="dash-sales">0</span></div>
-                    <i class="fas fa-arrow-trend-up"></i>
+                    <div class="watermark">📈</div>
                 </div>
                 <div class="stat-card profit">
                     <h3>Today's Profit</h3>
                     <div class="value">UGX <span id="dash-profit">0</span></div>
-                    <i class="fas fa-hand-holding-dollar"></i>
+                    <div class="watermark">💰</div>
                 </div>
                 <div class="stat-card expenses">
                     <h3>Today's Expenses</h3>
                     <div class="value">UGX <span id="dash-expenses">0</span></div>
-                    <i class="fas fa-arrow-trend-down"></i>
+                    <div class="watermark">📉</div>
                 </div>
                 <div class="stat-card fund">
                     <h3>Total Cash at Hand</h3>
                     <div class="value">UGX <span id="dash-fund">0</span></div>
-                    <i class="fas fa-wallet"></i>
+                    <div class="watermark">💼</div>
                 </div>
             </div>
             
@@ -231,7 +229,7 @@
                         <label>Initial Stock</label>
                         <input type="number" id="inv-stock" required placeholder="e.g., 20">
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Item</button>
+                    <button type="submit" class="btn btn-primary">➕ Add Item</button>
                 </form>
             </div>
 
@@ -267,7 +265,7 @@
                         <label>Quantity</label>
                         <input type="number" id="sale-qty" min="1" value="1" required>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-cash-register"></i> Complete Sale</button>
+                    <button type="submit" class="btn btn-primary">🛒 Complete Sale</button>
                 </form>
             </div>
 
@@ -301,7 +299,7 @@
                         <label>Amount (UGX)</label>
                         <input type="number" id="exp-amount" required placeholder="e.g., 5000">
                     </div>
-                    <button type="submit" class="btn btn-danger"><i class="fas fa-minus-circle"></i> Add Expense</button>
+                    <button type="submit" class="btn btn-danger">➖ Add Expense</button>
                 </form>
             </div>
 
@@ -324,7 +322,7 @@
         <div id="reports" class="view">
             <div class="filter-buttons">
                 <div class="month-search-box">
-                    <i class="fas fa-search" style="color: var(--primary);"></i>
+                    <span>🔍</span>
                     <select id="report-month-select" onchange="handleMonthSelect(this.value)">
                         <option value="">-- Search & Select Month --</option>
                     </select>
@@ -338,22 +336,22 @@
                 <div class="stat-card sales">
                     <h3>Total Sales <span id="rep-label" style="font-size:0.7rem; color:#999;"></span></h3>
                     <div class="value">UGX <span id="rep-sales">0</span></div>
-                    <i class="fas fa-shopping-bag"></i>
+                    <div class="watermark">🛍️</div>
                 </div>
                 <div class="stat-card profit">
                     <h3>Total Profit</h3>
                     <div class="value">UGX <span id="rep-profit">0</span></div>
-                    <i class="fas fa-chart-line"></i>
+                    <div class="watermark">📈</div>
                 </div>
                 <div class="stat-card expenses">
                     <h3>Total Expenses</h3>
                     <div class="value">UGX <span id="rep-expenses">0</span></div>
-                    <i class="fas fa-receipt"></i>
+                    <div class="watermark">🧾</div>
                 </div>
                 <div class="stat-card fund">
                     <h3>Net Cash Flow</h3>
                     <div class="value">UGX <span id="rep-fund">0</span></div>
-                    <i class="fas fa-vault"></i>
+                    <div class="watermark">🏦</div>
                 </div>
             </div>
 
@@ -382,11 +380,11 @@
     <div class="modal-overlay" id="admin-modal">
         <div class="modal">
             <span class="close-btn" onclick="closeModal('admin-modal')">&times;</span>
-            <h2><i class="fas fa-user-shield"></i> Admin Portal</h2>
+            <h2>🛡️ Admin Portal</h2>
             <p style="margin-bottom: 20px; color: var(--text-muted); font-size: 0.85rem;">Upload a PDF or Text file to automatically parse and inject sales for a specific day.</p>
             
             <div class="admin-upload-area" onclick="document.getElementById('admin-file').click()">
-                <i class="fas fa-cloud-upload-alt"></i>
+                <div class="icon">☁️</div>
                 <p>Click to upload PDF or TXT</p>
                 <div id="file-name-display"></div>
             </div>
@@ -424,24 +422,15 @@
             if (saved) {
                 state = JSON.parse(saved);
             } else {
-                // Seed data with some previous months to demonstrate the search feature
+                // Seed data for first time users
                 state.inventory = [
                     { id: 1, name: 'DAP (50kg)', buyPrice: 45000, sellPrice: 50000, stock: 20 },
                     { id: 2, name: 'Urea', buyPrice: 40000, sellPrice: 45000, stock: 15 },
                     { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
                 ];
                 
-                // Mock data for current date
                 const today = new Date();
                 state.sales.push({ id: 100, itemId: 1, itemName: 'DAP (50kg)', qty: 1, totalRevenue: 50000, totalProfit: 5000, date: today.toISOString() });
-                
-                // Mock data for previous months (to show in dropdown)
-                const lastMonth = new Date(); lastMonth.setMonth(lastMonth.getMonth() - 1);
-                state.sales.push({ id: 101, itemId: 2, itemName: 'Urea', qty: 5, totalRevenue: 225000, totalProfit: 25000, date: lastMonth.toISOString() });
-                state.expenses.push({ id: 102, desc: 'Transport (Last Month)', amount: 15000, date: lastMonth.toISOString() });
-                
-                const twoMonthsAgo = new Date(); twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                state.sales.push({ id: 103, itemId: 3, itemName: 'Glyphosate', qty: 10, totalRevenue: 130000, totalProfit: 30000, date: twoMonthsAgo.toISOString() });
                 
                 saveState();
             }
@@ -464,14 +453,12 @@
             startOfWeek.setHours(0,0,0,0);
             return d >= startOfWeek;
         }
-        
-        // Format YYYY-MM
         function getMonthKey(dateStr) {
             const d = new Date(dateStr);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         }
 
-        // --- UI UPDATES ---
+        // --- UI UPDATES (Triggers on every action) ---
         function updateUI() {
             const today = new Date();
 
@@ -511,7 +498,7 @@
                 });
             }
 
-            // Inventory
+            // Inventory Table & Auto-Stock Updates check
             const invTbody = document.getElementById('inventory-list');
             invTbody.innerHTML = '';
             state.inventory.forEach(item => {
@@ -527,7 +514,7 @@
                 invTbody.appendChild(tr);
             });
 
-            // Dropdown
+            // Populate Sale Dropdown (Only show items with stock > 0)
             const saleSelect = document.getElementById('sale-item');
             saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
             state.inventory.forEach(item => {
@@ -536,7 +523,7 @@
                 }
             });
 
-            // Logs
+            // Today's Logs
             const salesTbody = document.getElementById('sales-list');
             salesTbody.innerHTML = '';
             if(todaySales.length === 0) salesTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">No sales today.</td></tr>';
@@ -555,7 +542,7 @@
                 expTbody.appendChild(tr);
             });
 
-            // Populate Month Dropdown and refresh report
+            // Refresh Reports Dropdown & Data
             populateMonthDropdown();
             generateReport(currentReportFilter);
         }
@@ -565,9 +552,8 @@
             const select = document.getElementById('report-month-select');
             const currentVal = select.value;
             
-            // Get unique months from both sales and expenses
             const allDates = [...state.sales.map(s => s.date), ...state.expenses.map(e => e.date)];
-            const uniqueMonths = [...new Set(allDates.map(d => getMonthKey(d)))].sort().reverse(); // Sort newest first
+            const uniqueMonths = [...new Set(allDates.map(d => getMonthKey(d)))].sort().reverse();
 
             select.innerHTML = '<option value="">-- Search & Select Month --</option>';
             uniqueMonths.forEach(monthKey => {
@@ -577,7 +563,6 @@
                 select.innerHTML += `<option value="${monthKey}">${label}</option>`;
             });
 
-            // Restore previous selection if it still exists
             if (currentVal && uniqueMonths.includes(currentVal)) {
                 select.value = currentVal;
             }
@@ -585,8 +570,7 @@
 
         // --- REPORTS ---
         function handleMonthSelect(monthKey) {
-            if (!monthKey) return; // User selected the placeholder
-            // Remove active state from buttons
+            if (!monthKey) return; 
             document.querySelectorAll('.filter-buttons .btn').forEach(b => b.classList.remove('active'));
             currentReportFilter = `month_${monthKey}`;
             generateReport(currentReportFilter);
@@ -594,7 +578,7 @@
 
         function setReportFilter(filter, btnElement) {
             currentReportFilter = filter;
-            document.getElementById('report-month-select').value = ""; // Reset dropdown
+            document.getElementById('report-month-select').value = ""; 
             document.querySelectorAll('.filter-buttons .btn').forEach(b => b.classList.remove('active'));
             btnElement.classList.add('active');
             generateReport(filter);
@@ -632,8 +616,6 @@
             const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
             const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
-            
-            // For a specific period, Net Cash Flow = Sales - Expenses
             const netCashFlow = totalSales - totalExpenses;
 
             document.getElementById('rep-sales').innerText = totalSales.toLocaleString();
@@ -692,8 +674,11 @@
             const qty = parseInt(document.getElementById('sale-qty').value);
             
             const invItem = state.inventory.find(i => i.id === itemId);
+            
+            // Auto-update stock logic
             if (invItem && invItem.stock >= qty) {
-                invItem.stock -= qty;
+                invItem.stock -= qty; // DEDUCT STOCK
+                
                 const totalRevenue = invItem.sellPrice * qty;
                 const totalProfit = (invItem.sellPrice - invItem.buyPrice) * qty;
                 
@@ -704,8 +689,9 @@
                 
                 saveState();
                 e.target.reset();
+                alert('Sale Recorded! Stock has been auto-updated.');
             } else {
-                alert('Error: Not enough stock!');
+                alert('Error: Not enough stock available for this item!');
             }
         });
 
@@ -754,7 +740,7 @@
             }
 
             const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            btnElement.innerHTML = 'Processing...';
             btnElement.disabled = true;
 
             setTimeout(() => {
@@ -762,22 +748,26 @@
                 const twoMonthsAgo = new Date(); 
                 twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
                 
-                const mockItem = state.inventory.find(i => i.name === 'DAP (50kg)'); 
+                // We use Urea as an example
+                const mockItem = state.inventory.find(i => i.name === 'Urea'); 
                 
-                if (mockItem) {
-                    mockItem.stock -= 10; 
+                if (mockItem && mockItem.stock >= 5) {
+                    mockItem.stock -= 5; // Auto-update stock
                     state.sales.push({
-                        id: Date.now() + Math.random(), itemId: mockItem.id, itemName: mockItem.name, qty: 10,
-                        totalRevenue: mockItem.sellPrice * 10, totalProfit: (mockItem.sellPrice - mockItem.buyPrice) * 10,
-                        date: twoMonthsAgo.toISOString() // Dated 2 months ago
+                        id: Date.now() + Math.random(), itemId: mockItem.id, itemName: mockItem.name, qty: 5,
+                        totalRevenue: mockItem.sellPrice * 5, totalProfit: (mockItem.sellPrice - mockItem.buyPrice) * 5,
+                        date: twoMonthsAgo.toISOString()
                     });
+                    
+                    saveState();
+                    alert('File parsed successfully!\n\nSystem auto-updated: 5 bags of Urea were recorded as sold 2 MONTHS AGO. Check "Financial Reports" tab for the new month dropdown.');
+                } else {
+                    alert('Mock item (Urea) not found or not enough stock to simulate!');
                 }
 
-                saveState();
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
                 closeModal('admin-modal');
-                alert('File parsed successfully!\n\nSystem auto-updated: 10 bags of DAP were recorded as sold 2 MONTHS AGO. Check your "Financial Reports" tab, a new month will now appear in the dropdown search!');
             }, 1500);
         }
 
@@ -789,4 +779,4 @@
 
     </script>
 </body>
-    </html>
+                </html>
