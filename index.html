@@ -100,13 +100,23 @@
         /* Modals */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(2px); padding: 15px; }
         .modal-overlay.active { display: flex; }
-        .modal { background: var(--white); padding: 25px; border-radius: var(--border-radius); width: 100%; max-width: 500px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal { background: var(--white); padding: 25px; border-radius: var(--border-radius); width: 100%; max-width: 600px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;}
         .modal h2 { margin-bottom: 20px; color: var(--primary); font-size: 1.2rem; }
         .modal .close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 1.5rem; margin-top: -10px; }
+        
         .admin-upload-area { border: 2px dashed #ccc; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 20px; cursor: pointer; transition: all 0.2s; background: #fafafa; }
         .admin-upload-area:hover { border-color: var(--primary); background: #f0f7f1; }
         .admin-upload-area i { font-size: 2rem; color: var(--primary); margin-bottom: 10px; }
         #file-name-display { font-size: 0.85rem; color: var(--primary); margin-top: 10px; font-weight: 600; }
+
+        /* Admin Preview Box */
+        #admin-preview-box { display: none; background: #e8f5e9; border: 1px solid #c8e6c9; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        #admin-preview-text { font-weight: 500; color: #1b5e20; margin-bottom: 10px; font-size: 0.9rem; line-height: 1.6; }
+        .preview-actions { display: flex; gap: 10px; margin-top: 15px;}
+
+        .checkbox-group { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; background: #fff3e0; padding: 10px; border-radius: 6px; border: 1px solid #ffe0b2;}
+        .checkbox-group input { width: 20px; height: 20px; cursor: pointer;}
+        .checkbox-group label { font-size: 0.9rem; color: #e65100; font-weight: 600; cursor: pointer;}
 
         /* Utility */
         .text-profit { color: #1976d2; font-weight: 600; }
@@ -191,7 +201,6 @@
                     <i class="fas fa-arrow-trend-down watermark"></i>
                 </div>
                 <div class="stat-card fund">
-                    <!-- Label updated to clarify it is for the day -->
                     <h3>Today's Cash at Hand</h3>
                     <div class="value">UGX <span id="dash-fund">0</span></div>
                     <i class="fas fa-wallet watermark"></i>
@@ -337,7 +346,7 @@
                 <button class="btn btn-outline active" onclick="setReportFilter('today', this)">Today</button>
                 <button class="btn btn-outline" onclick="setReportFilter('week', this)">This Week</button>
                 <button class="btn btn-outline" onclick="setReportFilter('all', this)">All Time</button>
-                <button class="btn btn-primary" onclick="downloadReportCSV()" style="background: #1976d2;"><i class="fas fa-download"></i> Download Report (CSV)</button>
+                <button class="btn btn-primary" onclick="downloadReportCSV()" style="background: #1976d2;"><i class="fas fa-download"></i> Download CSV</button>
             </div>
 
             <div class="stats-grid">
@@ -363,25 +372,6 @@
                 </div>
             </div>
 
-            <div class="panel">
-                <div class="panel-header">
-                    <h3>Report Summary</h3>
-                </div>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">
-                    * <b>Net Cash Flow:</b> (Total Sales) - (Total Expenses) for the selected period.<br>
-                    * Profit is calculated purely from the margin between Buying and Selling Price.
-                </p>
-                <div class="table-responsive">
-                    <table>
-                        <thead>
-                            <tr><th>Metric</th><th>Amount (UGX)</th></tr>
-                        </thead>
-                        <tbody id="report-summary-table"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Detailed Transaction Log -->
             <div class="panel">
                 <div class="panel-header">
                     <h3>Detailed Transaction Logs</h3>
@@ -411,74 +401,75 @@
         <div class="modal">
             <span class="close-btn" onclick="closeModal('admin-modal')">&times;</span>
             <h2><i class="fas fa-user-shield"></i> Admin Portal</h2>
-            <p style="margin-bottom: 15px; color: var(--text-muted); font-size: 0.85rem;">Type instructions below, or upload a PDF/TXT file to update the system.</p>
             
-            <div class="form-group">
-                <label>Type Instructions (e.g., "Sale 2 Urea today", "Expense 5000 Transport")</label>
-                <textarea id="admin-instructions" rows="3" placeholder="Enter commands here..."></textarea>
+            <!-- INPUT SECTION -->
+            <div id="admin-input-section">
+                <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
+                    Paste a full day's report below to upload it. The system will extract the date, sales, and expenses.
+                </p>
+                
+                <div class="form-group">
+                    <label>Paste Daily Report Text</label>
+                    <textarea id="bulk-report-text" rows="6" placeholder="Date: 2025-08-15&#10;Sale: DAP (50kg), 2, 100000&#10;Sale: Urea, 5, 225000&#10;Expense: Transport, 15000&#10;Expense: Lunch, 5000" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="replace-data-checkbox">
+                    <label for="replace-data-checkbox">Replace existing data for this date</label>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn btn-primary" style="flex: 1;" onclick="parseBulkReport(this)">Process Report</button>
+                    <button class="btn btn-outline" style="flex: 1;" onclick="closeModal('admin-modal')">Cancel</button>
+                </div>
             </div>
 
-            <p style="text-align: center; color: #999; margin-bottom: 10px;">- OR -</p>
+            <!-- PREVIEW & CONFIRM SECTION (Hidden by default) -->
+            <div id="admin-preview-section">
+                <div id="admin-preview-box">
+                    <p style="font-size: 0.85rem; color: #555; margin-bottom: 5px;">System Understood:</p>
+                    <div id="admin-preview-text"></div>
+                </div>
+                
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">Is this correct? If not, click "Go Back" and fix your text.</p>
 
-            <div class="admin-upload-area" onclick="document.getElementById('admin-file').click()">
-                <i class="fas fa-cloud-upload-alt"></i>
-                <p>Click to upload PDF or TXT</p>
-                <div id="file-name-display"></div>
-            </div>
-            <input type="file" id="admin-file" accept=".pdf,.txt" style="display: none;" onchange="handleFileUpload(event)">
-            
-            <div style="display: flex; gap: 10px; margin-top: 20px;">
-                <button class="btn btn-primary" style="flex: 1;" onclick="processAdminUpdate(this)">Process Update</button>
-                <button class="btn btn-outline" style="flex: 1;" onclick="closeModal('admin-modal')">Cancel</button>
+                <div class="preview-actions">
+                    <button class="btn btn-primary" style="flex: 1;" onclick="confirmBulkUpdate(this)"><i class="fas fa-check"></i> Confirm & Save</button>
+                    <button class="btn btn-outline" style="flex: 1;" onclick="resetAdminModal()">Go Back</button>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
-        // --- MOBILE SIDEBAR LOGIC ---
+        // --- GLOBAL VARIABLES ---
+        let state = { inventory: [], sales: [], expenses: [] };
+        let currentReportFilter = 'today';
+        let pendingBulkAction = null; // Stores parsed data before confirmation
+
+        // --- MOBILE SIDEBAR ---
         function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('menu-overlay');
-            sidebar.classList.toggle('open');
-            overlay.classList.toggle('active');
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('menu-overlay').classList.toggle('active');
         }
 
         // --- STATE MANAGEMENT ---
-        let state = {
-            inventory: [],
-            sales: [],
-            expenses: []
-        };
-
-        let currentReportFilter = 'today';
-
         function loadState() {
-            const saved = localStorage.getItem('godieFarmStateV4');
+            const saved = localStorage.getItem('godieFarmStateV5');
             if (saved) {
                 state = JSON.parse(saved);
             } else {
-                // Seed data for first time users
                 state.inventory = [
                     { id: 1, name: 'DAP (50kg)', buyPrice: 45000, sellPrice: 50000, stock: 20 },
                     { id: 2, name: 'Urea', buyPrice: 40000, sellPrice: 45000, stock: 15 },
                     { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
                 ];
-                
-                const today = new Date();
-                state.sales.push({ id: 100, itemId: 1, itemName: 'DAP (50kg)', qty: 1, totalRevenue: 50000, totalProfit: 5000, date: today.toISOString() });
-                
-                // Seed data for yesterday to show in daily breakdown
-                const yesterday = new Date();
-                yesterday.setDate(yesterday.getDate() - 1);
-                state.sales.push({ id: 101, itemId: 2, itemName: 'Urea', qty: 2, totalRevenue: 90000, totalProfit: 10000, date: yesterday.toISOString() });
-                state.expenses.push({ id: 102, desc: 'Transport', amount: 5000, date: yesterday.toISOString() });
-                
                 saveState();
             }
         }
 
         function saveState() {
-            localStorage.setItem('godieFarmStateV4', JSON.stringify(state));
+            localStorage.setItem('godieFarmStateV5', JSON.stringify(state));
             updateUI();
         }
 
@@ -498,12 +489,16 @@
             const d = new Date(dateStr);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         }
+        // Helper to normalize dates for comparison (ignores time)
+        function normalizeDate(dateStr) {
+            const d = new Date(dateStr);
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        }
 
         // --- UI UPDATES ---
         function updateUI() {
             const today = new Date();
 
-            // Dashboard Stats
             const todaySales = state.sales.filter(s => isSameDay(s.date, today));
             const todayExpenses = state.expenses.filter(e => isSameDay(e.date, today));
             
@@ -511,7 +506,6 @@
             const todProfitAmt = todaySales.reduce((sum, s) => sum + s.totalProfit, 0);
             const todExpAmt = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
             
-            // FIXED: Cash at hand for TODAY is strictly Today's Sales minus Today's Expenses
             const currentCashToday = todSalesAmt - todExpAmt;
 
             document.getElementById('dash-sales').innerText = todSalesAmt.toLocaleString();
@@ -538,7 +532,7 @@
                 });
             }
 
-            // Inventory Table & Auto-Stock Updates check
+            // Inventory Table
             const invTbody = document.getElementById('inventory-list');
             invTbody.innerHTML = '';
             state.inventory.forEach(item => {
@@ -554,7 +548,7 @@
                 invTbody.appendChild(tr);
             });
 
-            // Populate Sale Dropdown (Only show items with stock > 0)
+            // Populate Sale Dropdown
             const saleSelect = document.getElementById('sale-item');
             saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
             state.inventory.forEach(item => {
@@ -582,16 +576,14 @@
                 expTbody.appendChild(tr);
             });
 
-            // Refresh Reports Dropdown & Data
             populateMonthDropdown();
             generateReport(currentReportFilter);
         }
 
-        // --- MONTH DROPDOWN LOGIC ---
+        // --- MONTH DROPDOWN & REPORTS ---
         function populateMonthDropdown() {
             const select = document.getElementById('report-month-select');
             const currentVal = select.value;
-            
             const allDates = [...state.sales.map(s => s.date), ...state.expenses.map(e => e.date)];
             const uniqueMonths = [...new Set(allDates.map(d => getMonthKey(d)))].sort().reverse();
 
@@ -602,13 +594,9 @@
                 const label = date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
                 select.innerHTML += `<option value="${monthKey}">${label}</option>`;
             });
-
-            if (currentVal && uniqueMonths.includes(currentVal)) {
-                select.value = currentVal;
-            }
+            if (currentVal && uniqueMonths.includes(currentVal)) select.value = currentVal;
         }
 
-        // --- REPORTS ---
         function handleMonthSelect(monthKey) {
             if (!monthKey) return; 
             document.querySelectorAll('.filter-buttons .btn').forEach(b => b.classList.remove('active'));
@@ -626,8 +614,7 @@
 
         function generateReport(filter) {
             const today = new Date();
-            let filteredSales = [], filteredExpenses = [];
-            let reportLabel = "";
+            let filteredSales = [], filteredExpenses = [], reportLabel = "";
 
             if (filter === 'today') {
                 filteredSales = state.sales.filter(s => isSameDay(s.date, today));
@@ -645,15 +632,12 @@
                 const targetMonth = filter.replace('month_', '');
                 filteredSales = state.sales.filter(s => getMonthKey(s.date) === targetMonth);
                 filteredExpenses = state.expenses.filter(e => getMonthKey(e.date) === targetMonth);
-                
                 const [year, month] = targetMonth.split('-');
-                const dateObj = new Date(year, month - 1, 1);
-                reportLabel = dateObj.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+                reportLabel = new Date(year, month - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
             }
 
             document.getElementById('rep-label').innerText = `(${reportLabel})`;
 
-            // --- Top Summary Cards ---
             const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
             const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -664,17 +648,6 @@
             document.getElementById('rep-expenses').innerText = totalExpenses.toLocaleString();
             document.getElementById('rep-fund').innerText = netCashFlow.toLocaleString();
 
-            // --- Summary Table ---
-            const summaryTbody = document.getElementById('report-summary-table');
-            summaryTbody.innerHTML = `
-                <tr><td>Sales Revenue (${reportLabel})</td><td class="text-profit">${totalSales.toLocaleString()}</td></tr>
-                <tr><td>Expenses (${reportLabel})</td><td class="text-danger">-${totalExpenses.toLocaleString()}</td></tr>
-                <tr style="background: #f4f7f6; font-weight: bold;"><td>Net Cash Flow for period</td><td>${netCashFlow.toLocaleString()}</td></tr>
-                <tr><td colspan="2" style="border-bottom: none; padding-top: 20px;"></td></tr>
-                <tr><td>Pure Profit (From Sales Margin)</td><td class="text-profit">${totalProfit.toLocaleString()}</td></tr>
-            `;
-
-            // --- Detailed Transaction Logs ---
             const combinedLogs = [
                 ...filteredSales.map(s => ({ type: 'Sale', date: s.date, desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
                 ...filteredExpenses.map(e => ({ type: 'Expense', date: e.date, desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
@@ -682,14 +655,11 @@
 
             const logsTbody = document.getElementById('detailed-logs-list');
             logsTbody.innerHTML = '';
-
-            if(combinedLogs.length === 0) {
-                logsTbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999;">No transactions found for this period.</td></tr>';
-            } else {
+            if(combinedLogs.length === 0) logsTbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999;">No transactions found.</td></tr>';
+            else {
                 combinedLogs.forEach(log => {
                     const displayDate = new Date(log.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
                     const isSale = log.type === 'Sale';
-                    
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
                         <td>${displayDate}</td>
@@ -704,11 +674,10 @@
             }
         }
 
-        // --- DOWNLOAD REPORT (CSV) ---
         function downloadReportCSV() {
+            // (Same CSV logic)
             const today = new Date();
             let filteredSales = [], filteredExpenses = [];
-
             if (currentReportFilter === 'today') {
                 filteredSales = state.sales.filter(s => isSameDay(s.date, today));
                 filteredExpenses = state.expenses.filter(e => isSameDay(e.date, today));
@@ -729,71 +698,48 @@
                 ...filteredExpenses.map(e => ({ type: 'Expense', date: new Date(e.date).toLocaleDateString('en-GB'), desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
             ].sort((a, b) => new Date(a.date) - new Date(b.date));
 
-            if (combinedLogs.length === 0) {
-                alert("No data to download for this period.");
-                return;
-            }
+            if (combinedLogs.length === 0) { alert("No data to download."); return; }
 
-            // Create CSV Content
             let csvContent = "Date,Type,Item/Description,Quantity,Amount (UGX),Profit (UGX)\n";
-            
             combinedLogs.forEach(row => {
                 csvContent += `"${row.date}","${row.type}","${row.desc}","${row.qty}",${row.amount},${row.profit}\n`;
             });
 
-            // Add Summary at the end
             const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const totalExp = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
             const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
-            csvContent += `\n\nSUMMARY,,,,\n`;
-            csvContent += `Total Sales,,,,"${totalSales}"\n`;
-            csvContent += `Total Expenses,,,,"${totalExp}"\n`;
-            csvContent += `Net Cash Flow,,,,"${totalSales - totalExp}"\n`;
-            csvContent += `Total Profit (Margin),,,,"${totalProfit}"\n`;
+            csvContent += `\n\nSUMMARY,,,,\nTotal Sales,,,,"${totalSales}"\nTotal Expenses,,,,"${totalExp}"\nNet Cash Flow,,,,"${totalSales - totalExp}"\nTotal Profit,,,,"${totalProfit}"\n`;
 
-            // Trigger Download
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement("a");
-            const url = URL.createObjectURL(blob);
-            link.setAttribute("href", url);
-            link.setAttribute("download", `Godie_Farm_Report_${currentReportFilter}.csv`);
+            link.href = URL.createObjectURL(blob);
+            link.download = `Godie_Farm_Report_${currentReportFilter}.csv`;
             link.style.visibility = 'hidden';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
         }
 
-        // --- NAVIGATION ---
+        // --- NAVIGATION & BASIC FORMS ---
         function switchTab(tabId, element) {
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
             document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
-            
             document.getElementById(tabId).classList.add('active');
             element.classList.add('active');
-            
-            const titles = {
-                'dashboard': 'Dashboard',
-                'inventory': 'Inventory',
-                'sales': 'Point of Sale',
-                'expenses': 'Expenses',
-                'reports': 'Financial Reports'
-            };
+            const titles = { 'dashboard': 'Dashboard', 'inventory': 'Inventory', 'sales': 'Point of Sale', 'expenses': 'Expenses', 'reports': 'Financial Reports' };
             document.getElementById('page-title').innerText = titles[tabId];
-
-            if (window.innerWidth <= 768) {
-                toggleSidebar();
-            }
+            if (window.innerWidth <= 768) toggleSidebar();
         }
 
-        // --- FORM SUBMISSIONS ---
         document.getElementById('inventory-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            const name = document.getElementById('inv-name').value;
-            const buyPrice = parseFloat(document.getElementById('inv-buy').value);
-            const sellPrice = parseFloat(document.getElementById('inv-sell').value);
-            const stock = parseInt(document.getElementById('inv-stock').value);
-            
-            state.inventory.push({ id: Date.now(), name, buyPrice, sellPrice, stock });
+            state.inventory.push({ 
+                id: Date.now(), 
+                name: document.getElementById('inv-name').value, 
+                buyPrice: parseFloat(document.getElementById('inv-buy').value), 
+                sellPrice: parseFloat(document.getElementById('inv-sell').value), 
+                stock: parseInt(document.getElementById('inv-stock').value) 
+            });
             saveState();
             e.target.reset();
         });
@@ -802,169 +748,249 @@
             e.preventDefault();
             const itemId = parseInt(document.getElementById('sale-item').value);
             const qty = parseInt(document.getElementById('sale-qty').value);
-            
             const invItem = state.inventory.find(i => i.id === itemId);
             
-            // Auto-update stock logic
             if (invItem && invItem.stock >= qty) {
-                invItem.stock -= qty; // DEDUCT STOCK
-                
-                const totalRevenue = invItem.sellPrice * qty;
-                const totalProfit = (invItem.sellPrice - invItem.buyPrice) * qty;
-                
+                invItem.stock -= qty;
                 state.sales.push({ 
-                    id: Date.now(), itemId: invItem.id, itemName: invItem.name, 
-                    qty, totalRevenue, totalProfit, date: new Date().toISOString()
+                    id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, 
+                    totalRevenue: invItem.sellPrice * qty, 
+                    totalProfit: (invItem.sellPrice - invItem.buyPrice) * qty, 
+                    date: new Date().toISOString() 
                 });
-                
                 saveState();
                 e.target.reset();
-                alert('Sale Recorded! Stock has been auto-updated.');
-            } else {
-                alert('Error: Not enough stock available for this item!');
-            }
+            } else { alert('Not enough stock!'); }
         });
 
         document.getElementById('expense-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            const desc = document.getElementById('exp-desc').value;
-            const amount = parseFloat(document.getElementById('exp-amount').value);
-            
-            state.expenses.push({ id: Date.now(), desc, amount, date: new Date().toISOString() });
+            state.expenses.push({ 
+                id: Date.now(), 
+                desc: document.getElementById('exp-desc').value, 
+                amount: parseFloat(document.getElementById('exp-amount').value), 
+                date: new Date().toISOString() 
+            });
             saveState();
             e.target.reset();
         });
 
-        // --- HIDDEN ADMIN TRICK ---
+        // --- HIDDEN ADMIN TRICK & LOGIC ---
         let clickCount = 0, clickTimer;
         document.getElementById('secret-trigger').addEventListener('click', () => {
             clickCount++;
             clearTimeout(clickTimer); 
             clickTimer = setTimeout(() => { clickCount = 0; }, 800);
-
             if (clickCount === 5) {
                 clickCount = 0;
+                resetAdminModal();
                 document.getElementById('admin-modal').classList.add('active');
             }
         });
 
         function closeModal(id) {
             document.getElementById(id).classList.remove('active');
-            document.getElementById('file-name-display').innerText = '';
-            document.getElementById('admin-file').value = '';
-            document.getElementById('admin-instructions').value = '';
+            resetAdminModal();
         }
 
-        let uploadedFile = null;
-        function handleFileUpload(event) {
-            const file = event.target.files[0];
-            if (file) {
-                uploadedFile = file;
-                document.getElementById('file-name-display').innerText = `Selected: ${file.name}`;
-            }
+        function resetAdminModal() {
+            document.getElementById('admin-input-section').style.display = 'block';
+            document.getElementById('admin-preview-section').style.display = 'none';
+            document.getElementById('bulk-report-text').value = '';
+            document.getElementById('replace-data-checkbox').checked = false;
+            pendingBulkAction = null;
         }
 
-        function processAdminUpdate(btnElement) {
-            const instructions = document.getElementById('admin-instructions').value.toLowerCase();
+        // THE SMART BULK PARSER
+        function parseBulkReport(btnElement) {
+            const text = document.getElementById('bulk-report-text').value.trim();
             
-            if (!uploadedFile && !instructions) {
-                alert('Please type instructions or select a file.');
+            if (!text) {
+                alert('Please paste some text first.');
                 return;
             }
 
             const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
             btnElement.disabled = true;
 
             setTimeout(() => {
-                let updateMade = false;
-                let log = [];
+                const lines = text.split('\n');
+                let parsedDate = new Date(); // Default to today
+                let parsedSales = [];
+                let parsedExpenses = [];
+                let foundDateString = "Today's Date (Default)";
 
-                // 1. Process Typed Instructions
-                if (instructions) {
-                    if (instructions.includes('sale') || instructions.includes('sold')) {
-                        const qtyMatch = instructions.match(/\d+/);
-                        const qty = qtyMatch ? parseInt(qtyMatch[0]) : 1;
+                // 1. Extract Date
+                const dateRegex = /date[:\s]+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
+                
+                for (let i = 0; i < lines.length; i++) {
+                    const dateMatch = lines[i].match(dateRegex);
+                    if (dateMatch) {
+                        parsedDate = new Date(dateMatch[1]);
+                        foundDateString = parsedDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+                        lines.splice(i, 1); // Remove date line from further parsing
+                        break;
+                    }
+                }
+
+                if (isNaN(parsedDate.getTime())) {
+                    alert("Invalid date format found. Please use YYYY-MM-DD or DD/MM/YYYY.");
+                    btnElement.innerHTML = originalText;
+                    btnElement.disabled = false;
+                    return;
+                }
+
+                // 2. Parse Sales and Expenses
+                lines.forEach(line => {
+                    const cleanLine = line.trim();
+                    if (!cleanLine) return;
+
+                    const lowerLine = cleanLine.toLowerCase();
+                    
+                    // Look for "sale:" or "sold:"
+                    if (lowerLine.includes('sale') || lowerLine.includes('sold')) {
+                        // Split by commas or spaces: "Sale: DAP (50kg), 2, 100000"
+                        const parts = cleanLine.split(/[,:]|\s{2,}/).map(p => p.trim()).filter(p => p);
                         
-                        const item = state.inventory.find(i => instructions.includes(i.name.toLowerCase()));
+                        // Try to find quantity (number) and total amount (last number)
+                        const numbers = cleanLine.match(/\d+(\.\d+)?/g);
                         
-                        if (item) {
-                            item.stock -= qty;
-                            const revenue = item.sellPrice * qty;
-                            const profit = (item.sellPrice - item.buyPrice) * qty;
-                            state.sales.push({
-                                id: Date.now(), itemId: item.id, itemName: item.name, qty, 
-                                totalRevenue: revenue, totalProfit: profit, date: new Date().toISOString()
+                        if (numbers && numbers.length >= 2) {
+                            const qty = parseFloat(numbers[numbers.length - 2]);
+                            const totalAmount = parseFloat(numbers[numbers.length - 1]);
+                            
+                            // Item name is everything before the first number
+                            let itemName = cleanLine.replace(/sale:?|sold:?/i, '').replace(numbers[numbers.length - 2], '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
+                            
+                            // Try to match with inventory
+                            let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
+                            
+                            // If item exists, calculate profit. If not, assume it's a generic item with 0 profit
+                            let profit = 0;
+                            if (invItem) {
+                                profit = (totalAmount / qty - invItem.buyPrice) * qty;
+                            } else {
+                                // Create it in inventory if it doesn't exist (safety fallback)
+                                invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: totalAmount/qty, sellPrice: totalAmount/qty, stock: 0 };
+                                state.inventory.push(invItem);
+                            }
+
+                            parsedSales.push({
+                                itemId: invItem.id,
+                                itemName: invItem.name,
+                                qty: qty,
+                                totalRevenue: totalAmount,
+                                totalProfit: profit
                             });
-                            updateMade = true;
-                            log.push(`Sale: ${qty} ${item.name} (UGX ${revenue})`);
                         }
                     } 
-                    
-                    if (instructions.includes('expense') || instructions.includes('spent') || instructions.includes('bought')) {
-                        const amountMatch = instructions.match(/\d+/);
-                        if (amountMatch) {
-                            const amount = parseFloat(amountMatch[0]);
-                            state.expenses.push({
-                                id: Date.now() + 1, desc: "Admin Entry: " + instructions, amount, date: new Date().toISOString()
-                            });
-                            updateMade = true;
-                            log.push(`Expense: UGX ${amount}`);
+                    // Look for "expense:" or "spent:"
+                    else if (lowerLine.includes('expense') || lowerLine.includes('spent') || lowerLine.includes('bought')) {
+                        const numbers = cleanLine.match(/\d+(\.\d+)?/g);
+                        if (numbers) {
+                            const amount = parseFloat(numbers[numbers.length - 1]);
+                            let desc = cleanLine.replace(/expense:?|spent:?|bought:?/i, '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
+                            if (!desc) desc = "General Expense";
+
+                            parsedExpenses.push({ desc, amount });
                         }
                     }
+                });
+
+                // Preview Generation
+                let previewHTML = `<strong>Date:</strong> ${foundDateString}<br><br>`;
+                previewHTML += `<strong>Sales (${parsedSales.length}):</strong><br>`;
+                if (parsedSales.length === 0) previewHTML += `None found.<br>`;
+                parsedSales.forEach(s => previewHTML += `- ${s.qty} x ${s.itemName} (UGX ${s.totalRevenue.toLocaleString()})<br>`);
+                
+                previewHTML += `<br><strong>Expenses (${parsedExpenses.length}):</strong><br>`;
+                if (parsedExpenses.length === 0) previewHTML += `None found.<br>`;
+                parsedExpenses.forEach(e => previewHTML += `- ${e.desc} (UGX ${e.amount.toLocaleString()})<br>`);
+
+                if (parsedSales.length === 0 && parsedExpenses.length === 0) {
+                    alert("Could not find any 'Sale:' or 'Expense:' lines. Please check the format.");
+                    btnElement.innerHTML = originalText;
+                    btnElement.disabled = false;
+                    return;
                 }
 
-                // 2. Process File Upload (Simulated)
-                if (uploadedFile) {
-                    const mockItem = state.inventory[0];
-                    if (mockItem) {
-                        mockItem.stock -= 1;
-                        state.sales.push({
-                            id: Date.now() + 2, itemId: mockItem.id, itemName: mockItem.name, qty: 1,
-                            totalRevenue: mockItem.sellPrice, totalProfit: (mockItem.sellPrice - mockItem.buyPrice),
-                            date: new Date().toISOString()
-                        });
-                        updateMade = true;
-                        log.push(`File Upload: 1 ${mockItem.name}`);
+                // Save to global pending action
+                pendingBulkAction = {
+                    date: parsedDate.toISOString(),
+                    normalizedDate: normalizeDate(parsedDate),
+                    sales: parsedSales,
+                    expenses: parsedExpenses
+                };
+
+                document.getElementById('admin-preview-text').innerHTML = previewHTML;
+                document.getElementById('admin-input-section').style.display = 'none';
+                document.getElementById('admin-preview-section').style.display = 'block';
+                
+                btnElement.innerHTML = originalText;
+                btnElement.disabled = false;
+            }, 800);
+        }
+
+        // CONFIRM & SAVE BULK DATA
+        function confirmBulkUpdate(btnElement) {
+            if (!pendingBulkAction) return;
+
+            const originalText = btnElement.innerHTML;
+            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            btnElement.disabled = true;
+
+            const isReplace = document.getElementById('replace-data-checkbox').checked;
+            const targetDateNormalized = pendingBulkAction.normalizedDate;
+            const targetDateISO = pendingBulkAction.date;
+
+            setTimeout(() => {
+                // 1. Handle Replacing (Delete old data for this specific day)
+                if (isReplace) {
+                    state.sales = state.sales.filter(s => normalizeDate(s.date) !== targetDateNormalized);
+                    state.expenses = state.expenses.filter(e => normalizeDate(e.date) !== targetDateNormalized);
+                }
+
+                // 2. Add New Sales and Update Stock
+                pendingBulkAction.sales.forEach(newSale => {
+                    const invItem = state.inventory.find(i => i.id === newSale.itemId);
+                    if (invItem) {
+                        invItem.stock -= newSale.qty;
                     }
-                }
+                    
+                    state.sales.push({
+                        id: Date.now() + Math.random(),
+                        itemId: newSale.itemId,
+                        itemName: newSale.itemName,
+                        qty: newSale.qty,
+                        totalRevenue: newSale.totalRevenue,
+                        totalProfit: newSale.totalProfit,
+                        date: targetDateISO
+                    });
+                });
 
-                if (updateMade) {
-                    saveState();
-                    alert(`Update Successful!\n\nChanges made:\n${log.join('\n')}`);
-                } else {
-                    alert('Could not understand the instructions or no valid items found. Try: "Sale 2 Urea" or "Expense 5000 Transport"');
-                }
+                // 3. Add New Expenses
+                pendingBulkAction.expenses.forEach(newExp => {
+                    state.expenses.push({
+                        id: Date.now() + Math.random(),
+                        desc: newExp.desc,
+                        amount: newExp.amount,
+                        date: targetDateISO
+                    });
+                });
 
+                saveState();
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
                 closeModal('admin-modal');
-            }, 1000);
+                alert(`Report successfully ${isReplace ? 'replaced' : 'added'} for that date!`);
+            }, 600);
         }
-
-        // --- LIVE DATE & AUTO-UPDATE TIMER ---
-        function initLiveDate() {
-            const now = new Date();
-            document.getElementById('current-date').innerText = now.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        }
-
-        // Check every minute if the day has changed (e.g., past midnight)
-        setInterval(() => {
-            const now = new Date();
-            const newDateStr = now.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            const currentDateStr = document.getElementById('current-date').innerText;
-            
-            if (newDateStr !== currentDateStr) {
-                document.getElementById('current-date').innerText = newDateStr;
-                updateUI(); // Resets "Today's" stats for the new day
-            }
-        }, 60000);
 
         // --- INIT ---
-        initLiveDate();
+        document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         loadState();
         updateUI();
-
     </script>
 </body>
     </html>
