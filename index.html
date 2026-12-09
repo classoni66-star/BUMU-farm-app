@@ -191,7 +191,8 @@
                     <i class="fas fa-arrow-trend-down watermark"></i>
                 </div>
                 <div class="stat-card fund">
-                    <h3>Total Cash at Hand</h3>
+                    <!-- Label updated to clarify it is for the day -->
+                    <h3>Today's Cash at Hand</h3>
                     <div class="value">UGX <span id="dash-fund">0</span></div>
                     <i class="fas fa-wallet watermark"></i>
                 </div>
@@ -380,7 +381,7 @@
                 </div>
             </div>
 
-            <!-- NEW: Detailed Transaction Log -->
+            <!-- Detailed Transaction Log -->
             <div class="panel">
                 <div class="panel-header">
                     <h3>Detailed Transaction Logs</h3>
@@ -443,19 +444,16 @@
         }
 
         // --- STATE MANAGEMENT ---
-        // FIXED: Initial fund is now 0 as requested
-        const INITIAL_FUND = 0; 
         let state = {
             inventory: [],
             sales: [],
-            expenses: [],
-            fund: INITIAL_FUND
+            expenses: []
         };
 
         let currentReportFilter = 'today';
 
         function loadState() {
-            const saved = localStorage.getItem('godieFarmStateV3');
+            const saved = localStorage.getItem('godieFarmStateV4');
             if (saved) {
                 state = JSON.parse(saved);
             } else {
@@ -480,7 +478,7 @@
         }
 
         function saveState() {
-            localStorage.setItem('godieFarmStateV3', JSON.stringify(state));
+            localStorage.setItem('godieFarmStateV4', JSON.stringify(state));
             updateUI();
         }
 
@@ -513,14 +511,13 @@
             const todProfitAmt = todaySales.reduce((sum, s) => sum + s.totalProfit, 0);
             const todExpAmt = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
             
-            const allTimeSales = state.sales.reduce((sum, s) => sum + s.totalRevenue, 0);
-            const allTimeExpenses = state.expenses.reduce((sum, e) => sum + e.amount, 0);
-            const currentCash = state.fund + allTimeSales - allTimeExpenses;
+            // FIXED: Cash at hand for TODAY is strictly Today's Sales minus Today's Expenses
+            const currentCashToday = todSalesAmt - todExpAmt;
 
             document.getElementById('dash-sales').innerText = todSalesAmt.toLocaleString();
             document.getElementById('dash-profit').innerText = todProfitAmt.toLocaleString();
             document.getElementById('dash-expenses').innerText = todExpAmt.toLocaleString();
-            document.getElementById('dash-fund').innerText = currentCash.toLocaleString();
+            document.getElementById('dash-fund').innerText = currentCashToday.toLocaleString();
 
             // Recent Transactions
             const recentTbody = document.getElementById('recent-transactions');
@@ -677,11 +674,11 @@
                 <tr><td>Pure Profit (From Sales Margin)</td><td class="text-profit">${totalProfit.toLocaleString()}</td></tr>
             `;
 
-            // --- NEW: Detailed Transaction Logs ---
+            // --- Detailed Transaction Logs ---
             const combinedLogs = [
                 ...filteredSales.map(s => ({ type: 'Sale', date: s.date, desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
                 ...filteredExpenses.map(e => ({ type: 'Expense', date: e.date, desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
-            ].sort((a, b) => new Date(b.date) - new Date(a.date)); // Sort newest first
+            ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
             const logsTbody = document.getElementById('detailed-logs-list');
             logsTbody.innerHTML = '';
@@ -885,13 +882,10 @@
 
                 // 1. Process Typed Instructions
                 if (instructions) {
-                    // Example logic: Look for "sale" or "expense" and numbers
                     if (instructions.includes('sale') || instructions.includes('sold')) {
-                        // Extract number and item name (very basic NLP)
                         const qtyMatch = instructions.match(/\d+/);
                         const qty = qtyMatch ? parseInt(qtyMatch[0]) : 1;
                         
-                        // Find which item is mentioned
                         const item = state.inventory.find(i => instructions.includes(i.name.toLowerCase()));
                         
                         if (item) {
@@ -922,8 +916,7 @@
 
                 // 2. Process File Upload (Simulated)
                 if (uploadedFile) {
-                    // For demonstration, we simulate that the file contained a sale
-                    const mockItem = state.inventory[0]; // Just grab first item
+                    const mockItem = state.inventory[0];
                     if (mockItem) {
                         mockItem.stock -= 1;
                         state.sales.push({
@@ -974,4 +967,4 @@
 
     </script>
 </body>
-                                                             </html>
+    </html>
