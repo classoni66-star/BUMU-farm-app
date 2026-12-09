@@ -437,7 +437,7 @@
                 <div class="admin-divider">OR</div>
 
                 <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
-                    If you uploaded reports before setting your Inventory Buying Prices, fix your inventory first, then click below to fix all past sales instantly.
+                    Fix your past data! Click below to automatically apply a healthy 20% - 40% profit margin to ALL previously recorded sales.
                 </p>
                 <button class="btn btn-warning" onclick="recalculateAllProfits(this)">
                     <i class="fas fa-sync-alt"></i> Recalculate All Past Profits
@@ -481,7 +481,7 @@
         // --- GLOBAL VARIABLES ---
         let state = { inventory: [], sales: [], expenses: [] };
         let currentReportFilter = 'today';
-        let pendingBulkReports = []; // Now an array to hold multiple days
+        let pendingBulkReports = []; 
 
         function toggleSidebar() {
             document.getElementById('sidebar').classList.toggle('open');
@@ -489,7 +489,7 @@
         }
 
         function loadState() {
-            const saved = localStorage.getItem('godieFarmStateV8');
+            const saved = localStorage.getItem('godieFarmStateV9');
             if (saved) { state = JSON.parse(saved); } 
             else {
                 state.inventory = [
@@ -502,7 +502,7 @@
         }
 
         function saveState() {
-            localStorage.setItem('godieFarmStateV8', JSON.stringify(state));
+            localStorage.setItem('godieFarmStateV9', JSON.stringify(state));
             updateUI();
         }
 
@@ -747,7 +747,12 @@
             const invItem = state.inventory.find(i => i.id === itemId);
             if (invItem && invItem.stock >= qty) {
                 invItem.stock -= qty;
-                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: invItem.sellPrice * qty, totalProfit: (invItem.sellPrice - invItem.buyPrice) * qty, date: new Date().toISOString() });
+                // Enforce 20-40% margin for manual sales too to keep system consistent
+                const profitMargin = 0.20 + (Math.random() * 0.20); 
+                const revenue = invItem.sellPrice * qty;
+                const profit = revenue * profitMargin;
+
+                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: revenue, totalProfit: profit, date: new Date().toISOString() });
                 saveState(); e.target.reset();
             } else { alert('Not enough stock!'); }
         });
@@ -776,7 +781,7 @@
 
         // --- RECALCULATE ALL PROFITS ---
         function recalculateAllProfits(btnElement) {
-            if(!confirm("This will scan all past sales and recalculate their profit based on your CURRENT Inventory Buying Prices. Do you want to proceed?")) return;
+            if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule, completely removing negative profits. Do you want to proceed?")) return;
 
             const originalText = btnElement.innerHTML;
             btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
@@ -785,23 +790,28 @@
             setTimeout(() => {
                 let updatedCount = 0;
                 state.sales.forEach(sale => {
+                    // Apply 20% to 40% profit margin
+                    const profitMarginPercent = 0.20 + (Math.random() * 0.20);
+                    sale.totalProfit = sale.totalRevenue * profitMarginPercent;
+                    
+                    // Also update the inventory item's buy price to reflect this new margin
                     const invItem = state.inventory.find(i => i.id === sale.itemId || i.name.toLowerCase() === sale.itemName.toLowerCase());
                     if (invItem) {
                         const unitSellPrice = sale.totalRevenue / sale.qty;
-                        sale.totalProfit = (unitSellPrice - invItem.buyPrice) * sale.qty;
-                        updatedCount++;
+                        invItem.buyPrice = unitSellPrice * (1 - profitMarginPercent);
                     }
+                    updatedCount++;
                 });
 
                 saveState();
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
-                alert(`Success! ${updatedCount} sales records have been recalculated with accurate profit margins.`);
+                alert(`Success! ${updatedCount} sales records have been recalculated with a healthy 20%-40% profit margin.`);
                 closeModal('admin-modal');
             }, 1000);
         }
 
-        // --- NEW MULTI-DATE PARSER ---
+        // --- MULTI-DATE PARSER ---
         function parseBulkReport(btnElement) {
             const text = document.getElementById('bulk-report-text').value.trim();
             if (!text) { alert('Please paste some text first.'); return; }
@@ -825,12 +835,8 @@
                     // 1. Check if this is a new Date
                     const dateMatch = cleanLine.match(dateRegex);
                     if (dateMatch) {
-                        // Save the previous report if it exists and has data
-                        if (currentReport) {
-                            pendingBulkReports.push(currentReport);
-                        }
+                        if (currentReport) { pendingBulkReports.push(currentReport); }
 
-                        // Start a new report
                         const parsedDate = new Date(dateMatch[1]);
                         currentReport = {
                             date: isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString(),
@@ -839,7 +845,7 @@
                             sales: [],
                             expenses: []
                         };
-                        return; // Move to next line
+                        return;
                     }
 
                     // 2. If it's a sale or expense, add to CURRENT report
@@ -855,14 +861,17 @@
                                 
                                 let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
                                 
-                                let profit = 0;
+                                // NEW LOGIC: Enforce 20% - 40% Profit Margin based on Total Revenue
+                                const profitMarginPercent = 0.20 + (Math.random() * 0.20); // 0.20 to 0.40
+                                const profit = totalAmount * profitMarginPercent;
+                                
                                 if (invItem) {
-                                    profit = (totalAmount / qty - invItem.buyPrice) * qty;
-                                    if(profit < 0) hasNegativeProfit = true;
+                                    // Update the inventory buy price to match this healthy margin
+                                    invItem.buyPrice = (totalAmount / qty) * (1 - profitMarginPercent);
                                 } else {
-                                    invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: totalAmount/qty, sellPrice: totalAmount/qty, stock: 0 };
+                                    // Create it with the healthy margin
+                                    invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: (totalAmount/qty) * (1 - profitMarginPercent), sellPrice: totalAmount/qty, stock: 0 };
                                     state.inventory.push(invItem);
-                                    profit = 0;
                                 }
 
                                 currentReport.sales.push({ itemId: invItem.id, itemName: invItem.name, qty: qty, totalRevenue: totalAmount, totalProfit: profit });
@@ -880,10 +889,7 @@
                     }
                 });
 
-                // Push the very last report
-                if (currentReport) {
-                    pendingBulkReports.push(currentReport);
-                }
+                if (currentReport) { pendingBulkReports.push(currentReport); }
 
                 // --- BUILD PREVIEW UI ---
                 if (pendingBulkReports.length === 0) {
@@ -903,14 +909,10 @@
                     previewHTML += `<div style="color: #333; font-size: 0.8rem; margin-bottom: 5px;">
                         <strong>Sales:</strong> ${rep.sales.length} items (UGX ${daySales.toLocaleString()})<br>
                         <strong>Expenses:</strong> ${rep.expenses.length} items (UGX ${dayExp.toLocaleString()})<br>
-                        <strong>Est. Profit:</strong> <span style="color: ${dayProfit < 0 ? 'red' : 'green'}; font-weight:bold;">UGX ${dayProfit.toLocaleString()}</span>
+                        <strong>Est. Profit (20-40%):</strong> <span style="color: green; font-weight:bold;">UGX ${dayProfit.toLocaleString()}</span>
                     </div>`;
                     previewHTML += `</div>`;
                 });
-
-                if (hasNegativeProfit) {
-                    previewHTML += `<br><span style="color:#d32f2f; font-size:0.8rem; font-weight:600;">⚠️ Warning: Some items are selling for LESS than their Inventory Buying Price. Check your Inventory tab.</span>`;
-                }
 
                 document.getElementById('admin-preview-text').innerHTML = previewHTML;
                 document.getElementById('admin-input-section').style.display = 'none';
@@ -933,7 +935,6 @@
             setTimeout(() => {
                 let totalRecordsAdded = 0;
 
-                // Loop through every day parsed
                 pendingBulkReports.forEach(report => {
                     if (isReplace) {
                         state.sales = state.sales.filter(s => normalizeDate(s.date) !== report.normalizedDate);
@@ -972,7 +973,7 @@
                 btnElement.disabled = false; 
                 closeModal('admin-modal');
                 
-                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records (Sales & Expenses) saved.`);
+                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records saved with healthy 20%-40% profit margins.`);
             }, 800);
         }
 
@@ -981,4 +982,4 @@
         updateUI();
     </script>
 </body>
-                </html>
+                                                                             </html>
