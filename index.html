@@ -51,7 +51,7 @@
         .header-left { display: flex; align-items: center; gap: 15px; }
         .menu-toggle { display: none; font-size: 1.5rem; color: var(--primary); cursor: pointer; background: none; border: none; }
         .header h2 { font-size: 1.2rem; font-weight: 600; color: var(--text-main); }
-        .header .date-box { font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: 6px; }
+        .header .date-box { font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: 6px; font-weight: 500;}
 
         /* --- VIEWS & LAYOUT --- */
         .view { display: none; padding: 20px; animation: fadeIn 0.3s ease; }
@@ -378,6 +378,27 @@
                     </table>
                 </div>
             </div>
+
+            <!-- NEW: Daily Breakdown Table -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h3>Daily Breakdown</h3>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Sales (UGX)</th>
+                                <th>Expenses (UGX)</th>
+                                <th>Net Cash Flow</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daily-breakdown-list"></tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
 
     </div>
@@ -438,6 +459,12 @@
                 const today = new Date();
                 state.sales.push({ id: 100, itemId: 1, itemName: 'DAP (50kg)', qty: 1, totalRevenue: 50000, totalProfit: 5000, date: today.toISOString() });
                 
+                // Seed data for yesterday to show in daily breakdown
+                const yesterday = new Date();
+                yesterday.setDate(yesterday.getDate() - 1);
+                state.sales.push({ id: 101, itemId: 2, itemName: 'Urea', qty: 2, totalRevenue: 90000, totalProfit: 10000, date: yesterday.toISOString() });
+                state.expenses.push({ id: 102, desc: 'Transport', amount: 5000, date: yesterday.toISOString() });
+                
                 saveState();
             }
         }
@@ -463,8 +490,16 @@
             const d = new Date(dateStr);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         }
+        // Helper to get exact local date string for breakdown grouping (YYYY-MM-DD)
+        function getLocalDateKey(dateStr) {
+            const d = new Date(dateStr);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
 
-        // --- UI UPDATES (Triggers on every action) ---
+        // --- UI UPDATES ---
         function updateUI() {
             const today = new Date();
 
@@ -619,6 +654,7 @@
 
             document.getElementById('rep-label').innerText = `(${reportLabel})`;
 
+            // --- Top Summary Cards ---
             const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
             const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -629,6 +665,7 @@
             document.getElementById('rep-expenses').innerText = totalExpenses.toLocaleString();
             document.getElementById('rep-fund').innerText = netCashFlow.toLocaleString();
 
+            // --- Summary Table ---
             const summaryTbody = document.getElementById('report-summary-table');
             summaryTbody.innerHTML = `
                 <tr><td>Sales Revenue (${reportLabel})</td><td class="text-profit">${totalSales.toLocaleString()}</td></tr>
@@ -637,6 +674,49 @@
                 <tr><td colspan="2" style="border-bottom: none; padding-top: 20px;"></td></tr>
                 <tr><td>Pure Profit (From Sales Margin)</td><td class="text-profit">${totalProfit.toLocaleString()}</td></tr>
             `;
+
+            // --- NEW: Daily Breakdown Table Logic ---
+            const dailyMap = {};
+            
+            // Group Sales by Date
+            filteredSales.forEach(s => {
+                const d = getLocalDateKey(s.date);
+                if(!dailyMap[d]) dailyMap[d] = { sales: 0, expenses: 0 };
+                dailyMap[d].sales += s.totalRevenue;
+            });
+            
+            // Group Expenses by Date
+            filteredExpenses.forEach(e => {
+                const d = getLocalDateKey(e.date);
+                if(!dailyMap[d]) dailyMap[d] = { sales: 0, expenses: 0 };
+                dailyMap[d].expenses += e.amount;
+            });
+
+            // Sort dates descending (newest first)
+            const sortedDates = Object.keys(dailyMap).sort((a,b) => new Date(b) - new Date(a));
+            const breakdownTbody = document.getElementById('daily-breakdown-list');
+            breakdownTbody.innerHTML = '';
+
+            if(sortedDates.length === 0) {
+                breakdownTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">No data for this period.</td></tr>';
+            } else {
+                sortedDates.forEach(dateKey => {
+                    const data = dailyMap[dateKey];
+                    const net = data.sales - data.expenses;
+                    
+                    // Format for display: e.g., "Mon, 12 Aug 2024"
+                    const displayDate = new Date(dateKey).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><strong>${displayDate}</strong></td>
+                        <td class="text-profit">${data.sales.toLocaleString()}</td>
+                        <td class="text-danger">${data.expenses.toLocaleString()}</td>
+                        <td style="font-weight: 600; color: ${net >= 0 ? 'var(--primary)' : 'var(--danger)'}">${net.toLocaleString()}</td>
+                    `;
+                    breakdownTbody.appendChild(tr);
+                });
+            }
         }
 
         // --- NAVIGATION ---
@@ -777,12 +857,29 @@
             }, 1500);
         }
 
+        // --- LIVE DATE & AUTO-UPDATE TIMER ---
+        function initLiveDate() {
+            const now = new Date();
+            document.getElementById('current-date').innerText = now.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        // Check every minute if the day has changed (e.g., past midnight)
+        setInterval(() => {
+            const now = new Date();
+            const newDateStr = now.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            const currentDateStr = document.getElementById('current-date').innerText;
+            
+            if (newDateStr !== currentDateStr) {
+                document.getElementById('current-date').innerText = newDateStr;
+                updateUI(); // Resets "Today's" stats for the new day
+            }
+        }, 60000);
+
         // --- INIT ---
-        const now = new Date();
-        document.getElementById('current-date').innerText = now.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        initLiveDate();
         loadState();
         updateUI();
 
     </script>
 </body>
-    </html>
+                                                          </html>
