@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Godie Farm Supply - Offline POS</title>
+    <title>Godie Farm Supply - POS & Reports</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
             --primary: #2e7d32;
@@ -18,8 +22,7 @@
             --border-radius: 12px;
         }
 
-        /* System Fonts for 100% Offline capability */
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
         body { background-color: var(--bg); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
 
         /* --- SIDEBAR --- */
@@ -34,8 +37,9 @@
         .nav-links { list-style: none; padding: 20px 10px; flex: 1; overflow-y: auto; }
         .nav-links li { margin-bottom: 5px; }
         .nav-links a { display: flex; align-items: center; padding: 12px 15px; text-decoration: none; color: var(--text-main); border-radius: 8px; transition: all 0.2s ease; cursor: pointer; font-weight: 500; font-size: 0.95rem; }
-        .nav-links a span.icon { margin-right: 12px; font-size: 1.2rem; }
+        .nav-links a i { margin-right: 12px; width: 20px; text-align: center; color: var(--text-muted); font-size: 1.1rem;}
         .nav-links a:hover, .nav-links a.active { background: #e8f5e9; color: var(--primary); }
+        .nav-links a.active i { color: var(--primary); }
 
         /* Overlay for mobile menu */
         .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 99; display: none; opacity: 0; transition: opacity 0.3s ease; }
@@ -45,7 +49,7 @@
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; margin-left: 260px; width: calc(100% - 260px); transition: all 0.3s ease; }
         .header { padding: 15px 20px; background: var(--white); box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 50; }
         .header-left { display: flex; align-items: center; gap: 15px; }
-        .menu-toggle { display: none; font-size: 1.5rem; color: var(--primary); cursor: pointer; background: none; border: none; font-weight: bold; }
+        .menu-toggle { display: none; font-size: 1.5rem; color: var(--primary); cursor: pointer; background: none; border: none; }
         .header h2 { font-size: 1.2rem; font-weight: 600; color: var(--text-main); }
         .header .date-box { font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: 6px; }
 
@@ -59,14 +63,14 @@
         .stat-card { background: var(--white); padding: 20px; border-radius: var(--border-radius); box-shadow: var(--shadow); position: relative; overflow: hidden; }
         .stat-card h3 { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; }
         .stat-card .value { font-size: 1.5rem; font-weight: 700; color: var(--text-main); }
-        .stat-card .watermark { position: absolute; right: 15px; bottom: 10px; font-size: 2.5rem; opacity: 0.1; }
+        .stat-card i.watermark { position: absolute; right: 15px; bottom: 15px; font-size: 2.5rem; opacity: 0.1; }
         
-        .stat-card.sales .value { color: var(--primary); }
-        .stat-card.expenses .value { color: var(--danger); }
-        .stat-card.profit .value { color: #1976d2; }
+        .stat-card.sales i.watermark, .stat-card.sales .value { color: var(--primary); }
+        .stat-card.expenses i.watermark, .stat-card.expenses .value { color: var(--danger); }
+        .stat-card.profit i.watermark, .stat-card.profit .value { color: #1976d2; }
         .stat-card.fund { background: var(--primary); }
         .stat-card.fund h3, .stat-card.fund .value { color: white; }
-        .stat-card.fund .watermark { color: white; opacity: 0.2; }
+        .stat-card.fund i.watermark { color: white; opacity: 0.2; }
 
         /* Panels & Forms */
         .panel { background: var(--white); border-radius: var(--border-radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 25px; }
@@ -76,7 +80,7 @@
         .form-row { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
         .form-group { margin-bottom: 15px; flex: 1; min-width: 140px; }
         .form-group label { display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
-        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: inherit; outline: none; font-size: 0.95rem; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: 'Inter', sans-serif; outline: none; font-size: 0.95rem; }
         .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1); }
 
         .btn { padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; font-family: inherit; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -98,10 +102,10 @@
         .modal-overlay.active { display: flex; }
         .modal { background: var(--white); padding: 25px; border-radius: var(--border-radius); width: 100%; max-width: 500px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
         .modal h2 { margin-bottom: 20px; color: var(--primary); font-size: 1.2rem; }
-        .modal .close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 1.5rem; margin-top: -10px; font-weight: bold;}
+        .modal .close-btn { float: right; cursor: pointer; color: var(--text-muted); font-size: 1.5rem; margin-top: -10px; }
         .admin-upload-area { border: 2px dashed #ccc; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 20px; cursor: pointer; transition: all 0.2s; background: #fafafa; }
         .admin-upload-area:hover { border-color: var(--primary); background: #f0f7f1; }
-        .admin-upload-area .icon { font-size: 2rem; margin-bottom: 10px; }
+        .admin-upload-area i { font-size: 2rem; color: var(--primary); margin-bottom: 10px; }
         #file-name-display { font-size: 0.85rem; color: var(--primary); margin-top: 10px; font-weight: 600; }
 
         /* Utility */
@@ -112,7 +116,8 @@
         
         /* Month Search Input */
         .month-search-box { display: flex; gap: 10px; align-items: center; flex: 2; min-width: 250px; }
-        .month-search-box select { width: 100%; padding: 12px; border: 2px solid var(--primary); border-radius: 6px; font-size: 1rem; font-weight: 600; color: var(--primary); background: #f0f7f1; cursor: pointer; }
+        .month-search-box i { color: var(--primary); font-size: 1.2rem;}
+        .month-search-box select { width: 100%; padding: 12px; border: 2px solid var(--primary); border-radius: 6px; font-size: 1rem; font-weight: 600; color: var(--primary); background: #f0f7f1; cursor: pointer; font-family: 'Inter', sans-serif; }
 
         /* --- MOBILE RESPONSIVENESS --- */
         @media (max-width: 768px) {
@@ -130,6 +135,7 @@
             
             .filter-buttons { flex-direction: column; align-items: stretch; }
             .month-search-box { flex-direction: column; align-items: stretch; }
+            .month-search-box i { display: none; }
         }
     </style>
 </head>
@@ -143,14 +149,14 @@
         <!-- SECRET TRIGGER: Click this title 5 times fast -->
         <div class="brand" id="secret-trigger">
             <h1>Godie Farm Supply</h1>
-            <p>Offline Management System</p>
+            <p>Management & POS System</p>
         </div>
         <ul class="nav-links">
-            <li><a class="active" onclick="switchTab('dashboard', this)"><span class="icon">📊</span> Dashboard</a></li>
-            <li><a onclick="switchTab('inventory', this)"><span class="icon">📦</span> Inventory</a></li>
-            <li><a onclick="switchTab('sales', this)"><span class="icon">🛒</span> Record Sale</a></li>
-            <li><a onclick="switchTab('expenses', this)"><span class="icon">💸</span> Expenses</a></li>
-            <li><a onclick="switchTab('reports', this)"><span class="icon">📄</span> Financial Reports</a></li>
+            <li><a class="active" onclick="switchTab('dashboard', this)"><i class="fas fa-chart-pie"></i> Dashboard</a></li>
+            <li><a onclick="switchTab('inventory', this)"><i class="fas fa-boxes"></i> Inventory</a></li>
+            <li><a onclick="switchTab('sales', this)"><i class="fas fa-shopping-cart"></i> Record Sale</a></li>
+            <li><a onclick="switchTab('expenses', this)"><i class="fas fa-money-bill-wave"></i> Expenses</a></li>
+            <li><a onclick="switchTab('reports', this)"><i class="fas fa-file-invoice"></i> Financial Reports</a></li>
         </ul>
     </div>
 
@@ -158,11 +164,11 @@
     <div class="main-content">
         <div class="header">
             <div class="header-left">
-                <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+                <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                 <h2 id="page-title">Dashboard</h2>
             </div>
             <div class="date-box">
-                📅 <span id="current-date"></span>
+                <i class="fas fa-calendar-alt"></i> <span id="current-date"></span>
             </div>
         </div>
 
@@ -172,22 +178,22 @@
                 <div class="stat-card sales">
                     <h3>Today's Sales</h3>
                     <div class="value">UGX <span id="dash-sales">0</span></div>
-                    <div class="watermark">📈</div>
+                    <i class="fas fa-arrow-trend-up watermark"></i>
                 </div>
                 <div class="stat-card profit">
                     <h3>Today's Profit</h3>
                     <div class="value">UGX <span id="dash-profit">0</span></div>
-                    <div class="watermark">💰</div>
+                    <i class="fas fa-hand-holding-dollar watermark"></i>
                 </div>
                 <div class="stat-card expenses">
                     <h3>Today's Expenses</h3>
                     <div class="value">UGX <span id="dash-expenses">0</span></div>
-                    <div class="watermark">📉</div>
+                    <i class="fas fa-arrow-trend-down watermark"></i>
                 </div>
                 <div class="stat-card fund">
                     <h3>Total Cash at Hand</h3>
                     <div class="value">UGX <span id="dash-fund">0</span></div>
-                    <div class="watermark">💼</div>
+                    <i class="fas fa-wallet watermark"></i>
                 </div>
             </div>
             
@@ -229,7 +235,7 @@
                         <label>Initial Stock</label>
                         <input type="number" id="inv-stock" required placeholder="e.g., 20">
                     </div>
-                    <button type="submit" class="btn btn-primary">➕ Add Item</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Item</button>
                 </form>
             </div>
 
@@ -265,7 +271,7 @@
                         <label>Quantity</label>
                         <input type="number" id="sale-qty" min="1" value="1" required>
                     </div>
-                    <button type="submit" class="btn btn-primary">🛒 Complete Sale</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-cash-register"></i> Complete Sale</button>
                 </form>
             </div>
 
@@ -299,7 +305,7 @@
                         <label>Amount (UGX)</label>
                         <input type="number" id="exp-amount" required placeholder="e.g., 5000">
                     </div>
-                    <button type="submit" class="btn btn-danger">➖ Add Expense</button>
+                    <button type="submit" class="btn btn-danger"><i class="fas fa-minus-circle"></i> Add Expense</button>
                 </form>
             </div>
 
@@ -322,7 +328,7 @@
         <div id="reports" class="view">
             <div class="filter-buttons">
                 <div class="month-search-box">
-                    <span>🔍</span>
+                    <i class="fas fa-search"></i>
                     <select id="report-month-select" onchange="handleMonthSelect(this.value)">
                         <option value="">-- Search & Select Month --</option>
                     </select>
@@ -336,22 +342,22 @@
                 <div class="stat-card sales">
                     <h3>Total Sales <span id="rep-label" style="font-size:0.7rem; color:#999;"></span></h3>
                     <div class="value">UGX <span id="rep-sales">0</span></div>
-                    <div class="watermark">🛍️</div>
+                    <i class="fas fa-shopping-bag watermark"></i>
                 </div>
                 <div class="stat-card profit">
                     <h3>Total Profit</h3>
                     <div class="value">UGX <span id="rep-profit">0</span></div>
-                    <div class="watermark">📈</div>
+                    <i class="fas fa-chart-line watermark"></i>
                 </div>
                 <div class="stat-card expenses">
                     <h3>Total Expenses</h3>
                     <div class="value">UGX <span id="rep-expenses">0</span></div>
-                    <div class="watermark">🧾</div>
+                    <i class="fas fa-receipt watermark"></i>
                 </div>
                 <div class="stat-card fund">
                     <h3>Net Cash Flow</h3>
                     <div class="value">UGX <span id="rep-fund">0</span></div>
-                    <div class="watermark">🏦</div>
+                    <i class="fas fa-vault watermark"></i>
                 </div>
             </div>
 
@@ -380,11 +386,11 @@
     <div class="modal-overlay" id="admin-modal">
         <div class="modal">
             <span class="close-btn" onclick="closeModal('admin-modal')">&times;</span>
-            <h2>🛡️ Admin Portal</h2>
+            <h2><i class="fas fa-user-shield"></i> Admin Portal</h2>
             <p style="margin-bottom: 20px; color: var(--text-muted); font-size: 0.85rem;">Upload a PDF or Text file to automatically parse and inject sales for a specific day.</p>
             
             <div class="admin-upload-area" onclick="document.getElementById('admin-file').click()">
-                <div class="icon">☁️</div>
+                <i class="fas fa-cloud-upload-alt"></i>
                 <p>Click to upload PDF or TXT</p>
                 <div id="file-name-display"></div>
             </div>
@@ -740,7 +746,7 @@
             }
 
             const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = 'Processing...';
+            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
             btnElement.disabled = true;
 
             setTimeout(() => {
@@ -779,4 +785,4 @@
 
     </script>
 </body>
-                </html>
+    </html>
