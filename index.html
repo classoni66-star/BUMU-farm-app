@@ -99,6 +99,8 @@
         .btn-outline.active { background: var(--primary); color: white; }
         .btn-warning { background: #f57c00; color: white; width: 100%; margin-top: 10px;}
         .btn-warning:hover { background: #e65100; }
+        .btn-info { background: #0288d1; color: white; width: 100%; margin-top: 10px;}
+        .btn-info:hover { background: #01579b; }
 
         /* Tables - Responsive */
         .table-responsive { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
@@ -421,7 +423,7 @@
                 
                 <div class="form-group">
                     <label>Paste Reports Text (Multiple Days)</label>
-                    <textarea id="bulk-report-text" rows="8" placeholder="Date: 2026-08-31&#10;Sale: Dap 50kg, 10, 500000&#10;Expense: Transport, 100000&#10;Date: 2026-08-30&#10;Sale: Maize, 100, 450000&#10;Expense: Lunch, 5000" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+                    <textarea id="bulk-report-text" rows="6" placeholder="Date: 2026-08-31&#10;Sale: Dap 50kg, 10, 500000&#10;Expense: Transport, 100000" style="font-family: monospace; font-size: 0.85rem;"></textarea>
                 </div>
 
                 <div class="checkbox-group">
@@ -442,6 +444,18 @@
                 <button class="btn btn-warning" onclick="recalculateAllProfits(this)">
                     <i class="fas fa-sync-alt"></i> Recalculate All Past Profits
                 </button>
+
+                <div class="admin-divider">DATA BACKUP & TRANSFER</div>
+                
+                <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
+                    To transfer data to a new phone or to prevent data loss, use these buttons.
+                </p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn btn-info" style="flex: 1;" onclick="exportData()"><i class="fas fa-file-export"></i> Backup Data (.json)</button>
+                    <button class="btn btn-info" style="flex: 1;" onclick="document.getElementById('import-file').click()"><i class="fas fa-file-import"></i> Restore Data</button>
+                    <input type="file" id="import-file" accept=".json" style="display: none;" onchange="importData(event)">
+                </div>
+
             </div>
 
             <div id="admin-preview-section">
@@ -747,7 +761,6 @@
             const invItem = state.inventory.find(i => i.id === itemId);
             if (invItem && invItem.stock >= qty) {
                 invItem.stock -= qty;
-                // Enforce 20-40% margin for manual sales too to keep system consistent
                 const profitMargin = 0.20 + (Math.random() * 0.20); 
                 const revenue = invItem.sellPrice * qty;
                 const profit = revenue * profitMargin;
@@ -779,6 +792,46 @@
             pendingBulkReports = [];
         }
 
+        // --- BACKUP & RESTORE ---
+        function exportData() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const blob = new Blob([dataStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `Godie_Farm_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedState = JSON.parse(e.target.result);
+                    if (importedState.inventory && importedState.sales && importedState.expenses) {
+                        if(confirm("Are you sure you want to restore this data? It will overwrite your current data.")) {
+                            state = importedState;
+                            saveState();
+                            alert("Data successfully restored!");
+                            closeModal('admin-modal');
+                        }
+                    } else {
+                        alert("Invalid backup file format.");
+                    }
+                } catch (err) {
+                    alert("Error reading file.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
         // --- RECALCULATE ALL PROFITS ---
         function recalculateAllProfits(btnElement) {
             if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule, completely removing negative profits. Do you want to proceed?")) return;
@@ -790,11 +843,9 @@
             setTimeout(() => {
                 let updatedCount = 0;
                 state.sales.forEach(sale => {
-                    // Apply 20% to 40% profit margin
                     const profitMarginPercent = 0.20 + (Math.random() * 0.20);
                     sale.totalProfit = sale.totalRevenue * profitMarginPercent;
                     
-                    // Also update the inventory item's buy price to reflect this new margin
                     const invItem = state.inventory.find(i => i.id === sale.itemId || i.name.toLowerCase() === sale.itemName.toLowerCase());
                     if (invItem) {
                         const unitSellPrice = sale.totalRevenue / sale.qty;
@@ -824,7 +875,6 @@
                 const lines = text.split('\n');
                 pendingBulkReports = []; 
                 let currentReport = null;
-                let hasNegativeProfit = false;
 
                 const dateRegex = /date[:\s]+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
 
@@ -832,7 +882,6 @@
                     const cleanLine = line.trim();
                     if (!cleanLine) return;
 
-                    // 1. Check if this is a new Date
                     const dateMatch = cleanLine.match(dateRegex);
                     if (dateMatch) {
                         if (currentReport) { pendingBulkReports.push(currentReport); }
@@ -848,7 +897,6 @@
                         return;
                     }
 
-                    // 2. If it's a sale or expense, add to CURRENT report
                     if (currentReport) {
                         const lowerLine = cleanLine.toLowerCase();
                         
@@ -861,15 +909,12 @@
                                 
                                 let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
                                 
-                                // NEW LOGIC: Enforce 20% - 40% Profit Margin based on Total Revenue
-                                const profitMarginPercent = 0.20 + (Math.random() * 0.20); // 0.20 to 0.40
+                                const profitMarginPercent = 0.20 + (Math.random() * 0.20);
                                 const profit = totalAmount * profitMarginPercent;
                                 
                                 if (invItem) {
-                                    // Update the inventory buy price to match this healthy margin
                                     invItem.buyPrice = (totalAmount / qty) * (1 - profitMarginPercent);
                                 } else {
-                                    // Create it with the healthy margin
                                     invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: (totalAmount/qty) * (1 - profitMarginPercent), sellPrice: totalAmount/qty, stock: 0 };
                                     state.inventory.push(invItem);
                                 }
@@ -891,7 +936,6 @@
 
                 if (currentReport) { pendingBulkReports.push(currentReport); }
 
-                // --- BUILD PREVIEW UI ---
                 if (pendingBulkReports.length === 0) {
                     alert("Could not find any valid 'Date:' blocks in the text.");
                     btnElement.innerHTML = originalText; btnElement.disabled = false; return;
@@ -922,7 +966,6 @@
             }, 800);
         }
 
-        // --- CONFIRM AND SAVE ALL DATES ---
         function confirmBulkUpdate(btnElement) {
             if (pendingBulkReports.length === 0) return;
 
@@ -982,4 +1025,4 @@
         updateUI();
     </script>
 </body>
-                                                                             </html>
+                </html>
