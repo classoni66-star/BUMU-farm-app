@@ -59,7 +59,12 @@
         .header-left { display: flex; align-items: center; gap: 15px; }
         .menu-toggle { display: none; font-size: 1.5rem; color: var(--primary); cursor: pointer; background: none; border: none; }
         .header h2 { font-size: 1.2rem; font-weight: 600; color: var(--text-main); }
-        .header .date-box { font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: 6px; font-weight: 500;}
+        
+        /* Sync Status Indicator */
+        .sync-status { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; padding: 6px 12px; border-radius: 20px; cursor: pointer; transition: all 0.3s; }
+        .sync-status.synced { background: #e8f5e9; color: #2e7d32; }
+        .sync-status.syncing { background: #e3f2fd; color: #1976d2; }
+        .sync-status.error { background: #ffebee; color: #d32f2f; }
 
         /* --- VIEWS & LAYOUT --- */
         .view { display: none; padding: 20px; animation: fadeIn 0.3s ease; }
@@ -151,7 +156,8 @@
             .main-content { margin-left: 0; width: 100%; }
             .menu-toggle { display: block; }
             .header h2 { font-size: 1rem; }
-            .header .date-box { display: none; }
+            .header .sync-status span { display: none; } /* Hide text, keep icon */
+            .header .sync-status { padding: 8px; border-radius: 50%; }
             
             .form-row { flex-direction: column; align-items: stretch; }
             .form-group { width: 100%; margin-bottom: 10px; }
@@ -191,8 +197,11 @@
                 <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                 <h2 id="page-title">Dashboard</h2>
             </div>
-            <div class="date-box">
-                <i class="fas fa-calendar-alt"></i> <span id="current-date"></span>
+            
+            <!-- SYNC STATUS INDICATOR -->
+            <div class="sync-status synced" id="sync-status" onclick="forceCloudSync()">
+                <i class="fas fa-cloud-check" id="sync-icon"></i>
+                <span id="sync-text">Synced</span>
             </div>
         </div>
 
@@ -478,10 +487,8 @@
         // =====================================================================
         // 🚨 REPLACE THE TWO LINES BELOW WITH YOUR JSONBIN DETAILS 🚨
         // =====================================================================
-        const BIN_ID = '6b1a4d8975de94618d5017ce';           // Example: '65f1a2b3c4d5e6f7g8h9i0j1'
-        const API_KEY = '$2a$10$2mDCJQI7LctB4ZEVKYa.FOSsdJgFQP/qPE51kpmMqXhIoF8vp65OG';      // Example: '$2b$10$xyz...'
-        
-        // API Endpoint
+        const BIN_ID = 'YOUR_BIN_ID_HERE';           
+        const API_KEY = 'YOUR_MASTER_KEY_HERE';      
         const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
         // =====================================================================
 
@@ -513,15 +520,35 @@
         }
 
         // --- DATA SYNCING LOGIC ---
+        function updateSyncStatus(status, text) {
+            const el = document.getElementById('sync-status');
+            const icon = document.getElementById('sync-icon');
+            const txt = document.getElementById('sync-text');
+            
+            el.className = `sync-status ${status}`;
+            txt.innerText = text;
+
+            if(status === 'synced') icon.className = 'fas fa-cloud-check';
+            else if(status === 'syncing') icon.className = 'fas fa-spinner fa-spin';
+            else if(status === 'error') icon.className = 'fas fa-cloud-xmark';
+        }
+
+        async function forceCloudSync() {
+            if (BIN_ID === 'YOUR_BIN_ID_HERE') {
+                alert("Please enter your JSONBin BIN_ID and API_KEY in the code first.");
+                return;
+            }
+            updateSyncStatus('syncing', 'Syncing...');
+            await saveState();
+        }
+
         async function loadState() {
-            // 1. Load locally first for instant UI rendering
             const saved = localStorage.getItem('godieFarmState');
             if (saved) { 
                 state = JSON.parse(saved); 
                 updateUI();
             }
 
-            // 2. Fetch latest from the cloud
             if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
                 try {
                     const response = await fetch(`${API_URL}/latest`, {
@@ -534,8 +561,8 @@
                         localStorage.setItem('godieFarmState', JSON.stringify(state));
                         updateUI();
                         console.log("Loaded latest data from cloud!");
+                        updateSyncStatus('synced', 'Synced');
                     } else if (!saved) {
-                        // Seed default data if cloud is empty and no local data
                         state.inventory = [
                             { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
                             { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
@@ -545,21 +572,19 @@
                     }
                 } catch (error) {
                     console.log("Could not reach server. Using local data.", error);
+                    updateSyncStatus('error', 'Offline');
                 }
-            } else {
-                console.warn("Please set BIN_ID and API_KEY in the code.");
             }
         }
 
         async function saveState() {
-            // 1. Save locally immediately (instant)
             localStorage.setItem('godieFarmState', JSON.stringify(state));
             updateUI();
             
-            // 2. Push to cloud if keys are set
             if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
+                updateSyncStatus('syncing', 'Syncing...');
                 try {
-                    await fetch(API_URL, {
+                    const response = await fetch(API_URL, {
                         method: 'PUT',
                         headers: {
                             'Content-Type': 'application/json',
@@ -567,12 +592,26 @@
                         },
                         body: JSON.stringify(state)
                     });
-                    console.log("Cloud sync successful!");
+                    
+                    if (response.ok) {
+                        console.log("Cloud sync successful!");
+                        updateSyncStatus('synced', 'Synced');
+                    } else {
+                        console.error("Cloud sync failed. Payload too large or API error.");
+                        updateSyncStatus('error', 'Sync Failed');
+                    }
                 } catch (e) {
                     console.warn("Offline: Changes saved locally. Will sync next time.", e);
+                    updateSyncStatus('error', 'Offline');
                 }
             }
         }
+
+        // Auto-sync when internet connection is restored
+        window.addEventListener('online', () => {
+            console.log("Internet restored. Attempting to sync...");
+            saveState();
+        });
 
         // --- DATE HELPERS ---
         function isSameDay(dateStr, compareDate) {
@@ -1076,4 +1115,4 @@
         loadState();
     </script>
 </body>
-    </html>
+                </html>
