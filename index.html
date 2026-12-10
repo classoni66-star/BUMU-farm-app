@@ -445,6 +445,16 @@
                     <button class="btn btn-outline" style="flex: 1;" onclick="closeModal('admin-modal')">Cancel</button>
                 </div>
 
+                <div class="admin-divider">CLOUD SYNC CONTROLS</div>
+                
+                <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
+                    If the cloud icon is red or syncing failed, use these buttons to force a manual sync.
+                </p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px;">
+                    <button class="btn btn-warning" style="flex: 1;" onclick="forcePushToCloud()"><i class="fas fa-cloud-upload-alt"></i> Force Push (Phone to Cloud)</button>
+                    <button class="btn btn-info" style="flex: 1;" onclick="forcePullFromCloud()"><i class="fas fa-cloud-download-alt"></i> Force Pull (Cloud to Phone)</button>
+                </div>
+
                 <div class="admin-divider">OR</div>
 
                 <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
@@ -454,11 +464,7 @@
                     <i class="fas fa-sync-alt"></i> Recalculate All Past Profits
                 </button>
 
-                <div class="admin-divider">DATA BACKUP & TRANSFER</div>
-                
-                <p style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.85rem;">
-                    To transfer data to a new phone or to prevent data loss, use these buttons.
-                </p>
+                <div class="admin-divider">LOCAL BACKUP</div>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <button class="btn btn-info" style="flex: 1;" onclick="exportData()"><i class="fas fa-file-export"></i> Backup Data (.json)</button>
                     <button class="btn btn-info" style="flex: 1;" onclick="document.getElementById('import-file').click()"><i class="fas fa-file-import"></i> Restore Data</button>
@@ -487,8 +493,8 @@
         // =====================================================================
         // 🚨 REPLACE THE TWO LINES BELOW WITH YOUR JSONBIN DETAILS 🚨
         // =====================================================================
-        const BIN_ID = '6b1a4d8975de94618d5017ce';           
-        const API_KEY = '$2a$10$2mDCJQI7LctB4ZEVKYa.FOSsdJgFQP/qPE51kpmMqXhIoF8vp65OG';      
+        const BIN_ID = 'YOUR_BIN_ID_HERE';           
+        const API_KEY = 'YOUR_MASTER_KEY_HERE';      
         const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
         // =====================================================================
 
@@ -543,31 +549,41 @@
         }
 
         async function loadState() {
+            // 1. Always load local first to prevent data loss on bad connection
             const saved = localStorage.getItem('godieFarmState');
             if (saved) { 
                 state = JSON.parse(saved); 
                 updateUI();
+            } else {
+                // If absolutely no local data, seed it
+                state.inventory = [
+                    { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
+                    { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
+                    { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
+                ];
+                localStorage.setItem('godieFarmState', JSON.stringify(state));
+                updateUI();
             }
 
+            // 2. Fetch from cloud to check for updates from other devices
             if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
                 try {
                     const response = await fetch(`${API_URL}/latest`, {
                         headers: { 'X-Master-Key': API_KEY }
                     });
+                    if (!response.ok) throw new Error("Network error");
                     const data = await response.json();
                     
-                    if (data.record && data.record.inventory) {
+                    // Only overwrite local if cloud has ACTUAL data
+                    if (data.record && data.record.inventory && data.record.inventory.length > 0) {
                         state = data.record;
                         localStorage.setItem('godieFarmState', JSON.stringify(state));
                         updateUI();
                         console.log("Loaded latest data from cloud!");
                         updateSyncStatus('synced', 'Synced');
-                    } else if (!saved) {
-                        state.inventory = [
-                            { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
-                            { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
-                            { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
-                        ];
+                    } else {
+                        // Cloud is empty, but we have local data. Push local to cloud.
+                        console.log("Cloud is empty, pushing local data up.");
                         saveState();
                     }
                 } catch (error) {
@@ -578,9 +594,11 @@
         }
 
         async function saveState() {
+            // 1. Save locally (Always safe)
             localStorage.setItem('godieFarmState', JSON.stringify(state));
             updateUI();
             
+            // 2. Push to cloud
             if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
                 updateSyncStatus('syncing', 'Syncing...');
                 try {
@@ -597,11 +615,12 @@
                         console.log("Cloud sync successful!");
                         updateSyncStatus('synced', 'Synced');
                     } else {
-                        console.error("Cloud sync failed. Payload too large or API error.");
+                        const errText = await response.text();
+                        console.error("Sync failed:", errText);
                         updateSyncStatus('error', 'Sync Failed');
                     }
                 } catch (e) {
-                    console.warn("Offline: Changes saved locally. Will sync next time.", e);
+                    console.warn("Offline: Changes saved locally.", e);
                     updateSyncStatus('error', 'Offline');
                 }
             }
@@ -885,6 +904,46 @@
             pendingBulkReports = [];
         }
 
+        // --- FORCE SYNC CONTROLS ---
+        async function forcePushToCloud() {
+            if (BIN_ID === 'YOUR_BIN_ID_HERE') { alert("Please enter your JSONBin keys first."); return; }
+            if(!confirm("This will overwrite the cloud with the data currently on your phone. Proceed?")) return;
+            
+            updateSyncStatus('syncing', 'Pushing...');
+            await saveState();
+            alert("Push command sent! Check the cloud icon in the top right.");
+            closeModal('admin-modal');
+        }
+
+        async function forcePullFromCloud() {
+            if (BIN_ID === 'YOUR_BIN_ID_HERE') { alert("Please enter your JSONBin keys first."); return; }
+            if(!confirm("This will overwrite the data on your phone with the latest data from the cloud. Proceed?")) return;
+            
+            updateSyncStatus('syncing', 'Pulling...');
+            try {
+                const response = await fetch(`${API_URL}/latest`, {
+                    headers: { 'X-Master-Key': API_KEY }
+                });
+                if (!response.ok) throw new Error("Network error");
+                const data = await response.json();
+                
+                if (data.record && data.record.inventory) {
+                    state = data.record;
+                    localStorage.setItem('godieFarmState', JSON.stringify(state));
+                    updateUI();
+                    updateSyncStatus('synced', 'Synced');
+                    alert("Success! Cloud data loaded to your phone.");
+                } else {
+                    alert("Cloud is empty. Nothing to pull.");
+                    updateSyncStatus('synced', 'Synced');
+                }
+            } catch (e) {
+                alert("Failed to pull data. Check your internet or API keys.");
+                updateSyncStatus('error', 'Sync Failed');
+            }
+            closeModal('admin-modal');
+        }
+
         function exportData() {
             const dataStr = JSON.stringify(state, null, 2);
             const blob = new Blob([dataStr], { type: "application/json" });
@@ -908,7 +967,7 @@
                 try {
                     const importedState = JSON.parse(e.target.result);
                     if (importedState.inventory && importedState.sales && importedState.expenses) {
-                        if(confirm("Are you sure you want to restore this data? It will overwrite your current data.")) {
+                        if(confirm("Are you sure you want to restore this data? It will overwrite your current local data.")) {
                             state = importedState;
                             saveState();
                             alert("Data successfully restored!");
@@ -1106,7 +1165,7 @@
                 btnElement.disabled = false; 
                 closeModal('admin-modal');
                 
-                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records saved.`);
+                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records saved to phone. Check the cloud icon to confirm sync!`);
             }, 800);
         }
 
@@ -1115,4 +1174,4 @@
         loadState();
     </script>
 </body>
-                </html>
+        </html>
