@@ -475,6 +475,16 @@
     </div>
 
     <script>
+        // =====================================================================
+        // 🚨 REPLACE THE TWO LINES BELOW WITH YOUR JSONBIN DETAILS 🚨
+        // =====================================================================
+        const BIN_ID = '6b1a4d8975de94618d5017ce';           // Example: '65f1a2b3c4d5e6f7g8h9i0j1'
+        const API_KEY = '$2a$10$2mDCJQI7LctB4ZEVKYa.FOSsdJgFQP/qPE51kpmMqXhIoF8vp65OG';      // Example: '$2b$10$xyz...'
+        
+        // API Endpoint
+        const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+        // =====================================================================
+
         // --- PWA INSTALLATION MAGIC ---
         const appIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#2e7d32"/><path d="M256 120c-70 0-120 50-120 120 0 50 30 90 70 110v60a20 20 0 0 0 20 20h60a20 20 0 0 0 20-20v-60c40-20 70-60 70-110 0-70-50-120-120-120zm0 40a80 80 0 1 1 0 160 80 80 0 0 1 0-160z" fill="#fff"/><circle cx="256" cy="240" r="40" fill="#f57c00"/><path d="M256 320l-20-40h40l-20 40z" fill="#fff"/></svg>`;
         const iconDataUrl = 'data:image/svg+xml;base64,' + btoa(appIconSVG);
@@ -502,22 +512,66 @@
             document.getElementById('menu-overlay').classList.toggle('active');
         }
 
-        function loadState() {
-            const saved = localStorage.getItem('godieFarmStateV9');
-            if (saved) { state = JSON.parse(saved); } 
-            else {
-                state.inventory = [
-                    { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
-                    { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
-                    { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
-                ];
-                saveState();
+        // --- DATA SYNCING LOGIC ---
+        async function loadState() {
+            // 1. Load locally first for instant UI rendering
+            const saved = localStorage.getItem('godieFarmState');
+            if (saved) { 
+                state = JSON.parse(saved); 
+                updateUI();
+            }
+
+            // 2. Fetch latest from the cloud
+            if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
+                try {
+                    const response = await fetch(`${API_URL}/latest`, {
+                        headers: { 'X-Master-Key': API_KEY }
+                    });
+                    const data = await response.json();
+                    
+                    if (data.record && data.record.inventory) {
+                        state = data.record;
+                        localStorage.setItem('godieFarmState', JSON.stringify(state));
+                        updateUI();
+                        console.log("Loaded latest data from cloud!");
+                    } else if (!saved) {
+                        // Seed default data if cloud is empty and no local data
+                        state.inventory = [
+                            { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
+                            { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
+                            { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
+                        ];
+                        saveState();
+                    }
+                } catch (error) {
+                    console.log("Could not reach server. Using local data.", error);
+                }
+            } else {
+                console.warn("Please set BIN_ID and API_KEY in the code.");
             }
         }
 
-        function saveState() {
-            localStorage.setItem('godieFarmStateV9', JSON.stringify(state));
+        async function saveState() {
+            // 1. Save locally immediately (instant)
+            localStorage.setItem('godieFarmState', JSON.stringify(state));
             updateUI();
+            
+            // 2. Push to cloud if keys are set
+            if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
+                try {
+                    await fetch(API_URL, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Master-Key': API_KEY
+                        },
+                        body: JSON.stringify(state)
+                    });
+                    console.log("Cloud sync successful!");
+                } catch (e) {
+                    console.warn("Offline: Changes saved locally. Will sync next time.", e);
+                }
+            }
         }
 
         // --- DATE HELPERS ---
@@ -792,7 +846,6 @@
             pendingBulkReports = [];
         }
 
-        // --- BACKUP & RESTORE ---
         function exportData() {
             const dataStr = JSON.stringify(state, null, 2);
             const blob = new Blob([dataStr], { type: "application/json" });
@@ -832,9 +885,8 @@
             reader.readAsText(file);
         }
 
-        // --- RECALCULATE ALL PROFITS ---
         function recalculateAllProfits(btnElement) {
-            if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule, completely removing negative profits. Do you want to proceed?")) return;
+            if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule. Do you want to proceed?")) return;
 
             const originalText = btnElement.innerHTML;
             btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
@@ -857,12 +909,11 @@
                 saveState();
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
-                alert(`Success! ${updatedCount} sales records have been recalculated with a healthy 20%-40% profit margin.`);
+                alert(`Success! ${updatedCount} sales records have been recalculated.`);
                 closeModal('admin-modal');
             }, 1000);
         }
 
-        // --- MULTI-DATE PARSER ---
         function parseBulkReport(btnElement) {
             const text = document.getElementById('bulk-report-text').value.trim();
             if (!text) { alert('Please paste some text first.'); return; }
@@ -1016,13 +1067,13 @@
                 btnElement.disabled = false; 
                 closeModal('admin-modal');
                 
-                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records saved with healthy 20%-40% profit margins.`);
+                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records saved.`);
             }, 800);
         }
 
+        // --- INITIALIZATION ---
         document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         loadState();
-        updateUI();
     </script>
 </body>
-                </html>
+    </html>
