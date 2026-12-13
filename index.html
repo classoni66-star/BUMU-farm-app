@@ -16,7 +16,7 @@
         // 🚨 CACHE BUSTER — FORCES PHONES TO UPDATE 🚨
         // ============================================================
         (function() {
-            var APP_VERSION = 'v4.0.1'; // Bumped for the 1-second sync update!
+            var APP_VERSION = 'v4.1.0'; // Bumped for SPEED optimization!
             try {
                 if (localStorage.getItem('__appVersion') === APP_VERSION) return;
                 localStorage.setItem('__appVersion', APP_VERSION);
@@ -222,7 +222,7 @@
                 </form>
             </div>
             <div class="panel">
-                <div class="panel-header"><h3>Full Sales History (All Time)</h3></div>
+                <div class="panel-header"><h3>Recent Sales (Latest 50)</h3></div>
                 <div class="table-responsive"><table><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Revenue (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="sales-list"></tbody></table></div>
             </div>
         </div>
@@ -238,7 +238,7 @@
                 </form>
             </div>
             <div class="panel">
-                <div class="panel-header"><h3>Full Expense History (All Time)</h3></div>
+                <div class="panel-header"><h3>Recent Expenses (Latest 50)</h3></div>
                 <div class="table-responsive"><table><thead><tr><th>Date</th><th>Description</th><th>Amount (UGX)</th></tr></thead><tbody id="expenses-list"></tbody></table></div>
             </div>
         </div>
@@ -381,7 +381,7 @@
                     const cloudTime = Number(cloudData.lastUpdated) || 0;
                     const localTime = Number(state.lastUpdated) || 0;
 
-                    // Force load if local is empty OR if cloud is newer
+                    // Only update UI if the cloud is actually newer. Prevents useless redraws!
                     if (cloudTime > localTime || localTime === 0) {
                         state = cloudData;
                         localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
@@ -398,10 +398,11 @@
             }
         }
 
-        // ---------- SAVE ----------
+        // ---------- SAVE (Optimized for Speed) ----------
         async function saveState() {
             state.lastUpdated = Date.now();
 
+            // 1. Save & Redraw Locally INSTANTLY (0.1 seconds)
             try {
                 localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
                 updateUI();
@@ -409,6 +410,7 @@
                 console.error('Local save failed:', e);
             }
 
+            // 2. Push to cloud in the background so the user isn't waiting
             updateSyncStatus('syncing', 'Saving...');
             try {
                 const { data, error } = await _supabase
@@ -430,10 +432,9 @@
         }
 
         // ---------- LIVE BACKGROUND POLLING ----------
-        // 🔥 UPDATED TO 1 SECOND AS REQUESTED
-        setInterval(() => { loadState(false); }, 15000);
+        // 🔥 OPTIMIZED TO 5 SECONDS (Sweet spot for speed + battery)
+        setInterval(() => { loadState(false); }, 5000);
         
-        // Also check when user switches back to the tab/app
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
                 loadState(false);
@@ -464,11 +465,10 @@
             return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
         }
 
-        // ---------- UI ----------
+        // ---------- UI (HEAVILY OPTIMIZED) ----------
         function updateUI() {
             const today = new Date();
             
-            // Dashboard Metrics (Today Only)
             const todaySales = state.sales.filter(s => isSameDay(s.date, today));
             const todayExpenses = state.expenses.filter(e => isSameDay(e.date, today));
             
@@ -481,18 +481,16 @@
             document.getElementById('dash-expenses').innerText = todExpAmt.toLocaleString();
             document.getElementById('dash-fund').innerText = (todSalesAmt - todExpAmt).toLocaleString();
 
-            // Dashboard Recent Transactions
             const recentTbody = document.getElementById('recent-transactions');
             recentTbody.innerHTML = '';
             const allTrans = [...todaySales.map(s => ({...s, type: 'Sale'})), ...todayExpenses.map(e => ({...e, type: 'Expense'}))].reverse();
             if (allTrans.length === 0) recentTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999;">No transactions today yet.</td></tr>';
-            else allTrans.forEach(t => {
+            else allTrans.slice(0, 10).forEach(t => { // Show only latest 10 on dashboard
                 const tr = document.createElement('tr');
                 tr.innerHTML = `<td><span style="color: ${t.type === 'Sale' ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${t.type}</span></td><td>${t.itemName || t.desc}</td><td>${(t.totalRevenue || t.amount).toLocaleString()}</td>`;
                 recentTbody.appendChild(tr);
             });
 
-            // Inventory
             const invTbody = document.getElementById('inventory-list');
             invTbody.innerHTML = '';
             if (state.inventory.length === 0) invTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999;">No inventory items yet.</td></tr>';
@@ -503,17 +501,16 @@
                 invTbody.appendChild(tr);
             });
 
-            // Sales Dropdown
             const saleSelect = document.getElementById('sale-item');
             saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
             state.inventory.forEach(item => {
                 if (item.stock > 0) saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`;
             });
 
-            // Full Sales History Tab
+            // 🚀 OPTIMIZATION: Only render the latest 50 records to keep the UI blazing fast!
             const salesTbody = document.getElementById('sales-list');
             salesTbody.innerHTML = '';
-            const allSalesSorted = [...state.sales].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const allSalesSorted = [...state.sales].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 50);
             if(allSalesSorted.length === 0) salesTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999;">No sales recorded yet.</td></tr>';
             allSalesSorted.forEach(sale => {
                 const tr = document.createElement('tr');
@@ -521,10 +518,9 @@
                 salesTbody.appendChild(tr);
             });
 
-            // Full Expenses History Tab
             const expTbody = document.getElementById('expenses-list');
             expTbody.innerHTML = '';
-            const allExpSorted = [...state.expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const allExpSorted = [...state.expenses].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 50);
             if(allExpSorted.length === 0) expTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999;">No expenses recorded yet.</td></tr>';
             allExpSorted.forEach(exp => {
                 const tr = document.createElement('tr');
@@ -605,7 +601,7 @@
             const combinedLogs = [
                 ...filteredSales.map(s => ({ type: 'Sale', date: s.date, desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
                 ...filteredExpenses.map(e => ({ type: 'Expense', date: e.date, desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
-            ].sort((a, b) => new Date(b.date) - new Date(a.date));
+            ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 100); // Render max 100 reports at once!
 
             const logsTbody = document.getElementById('detailed-logs-list');
             logsTbody.innerHTML = '';
@@ -662,7 +658,6 @@
             const titles = { 'dashboard': 'Dashboard', 'inventory': 'Inventory', 'sales': 'Point of Sale', 'expenses': 'Expenses', 'reports': 'Financial Reports' };
             document.getElementById('page-title').innerText = titles[tabId];
             
-            // Fetch latest data instantly when switching tabs
             loadState(false); 
             
             if (window.innerWidth <= 768) toggleSidebar();
@@ -682,10 +677,7 @@
             const invItem = state.inventory.find(i => i.id === itemId);
             
             if (invItem && invItem.stock >= qty) {
-                // 1. Deduct Stock instantly
                 invItem.stock -= qty;
-                
-                // 2. Record Sale
                 const profitMargin = 0.20 + (Math.random() * 0.20); 
                 const revenue = invItem.sellPrice * qty;
                 state.sales.push({ 
@@ -697,8 +689,6 @@
                     totalProfit: revenue * profitMargin, 
                     date: new Date().toISOString() 
                 });
-                
-                // 3. Save to Local & Cloud (Update UI happens automatically inside saveState)
                 saveState(); 
                 e.target.reset();
             } else { 
