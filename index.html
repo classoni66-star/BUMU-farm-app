@@ -493,8 +493,8 @@
         // =====================================================================
         // 🚨 REPLACE THE TWO LINES BELOW WITH YOUR JSONBIN DETAILS 🚨
         // =====================================================================
-        const BIN_ID = '6b1a4d8975de94618d5017ce';           
-        const API_KEY = '$2a$10$2mDCJQI7LctB4ZEVKYa.FOSsdJgFQP/qPE51kpmMqXhIoF8vp65OG';      
+        const BIN_ID = 'YOUR_BIN_ID_HERE';           
+        const API_KEY = 'YOUR_MASTER_KEY_HERE';      
         const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
         // =====================================================================
 
@@ -516,7 +516,8 @@
         }
 
         // --- GLOBAL VARIABLES ---
-        let state = { inventory: [], sales: [], expenses: [] };
+        // WE ADDED lastUpdated TO TRACK WHICH DEVICE HAS THE NEWEST DATA
+        let state = { inventory: [], sales: [], expenses: [], lastUpdated: 0 };
         let currentReportFilter = 'today';
         let pendingBulkReports = []; 
 
@@ -550,19 +551,24 @@
 
         async function loadState() {
             // 1. Always load local first to prevent data loss on bad connection
-            const saved = localStorage.getItem('godieFarmState');
-            if (saved) { 
-                state = JSON.parse(saved); 
-                updateUI();
-            } else {
-                // If absolutely no local data, seed it
-                state.inventory = [
-                    { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
-                    { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
-                    { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
-                ];
-                localStorage.setItem('godieFarmState', JSON.stringify(state));
-                updateUI();
+            try {
+                const saved = localStorage.getItem('godieFarmState');
+                if (saved) { 
+                    state = JSON.parse(saved); 
+                    updateUI();
+                } else {
+                    state.inventory = [
+                        { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
+                        { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
+                        { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
+                    ];
+                    state.lastUpdated = Date.now();
+                    localStorage.setItem('godieFarmState', JSON.stringify(state));
+                    updateUI();
+                }
+            } catch (e) {
+                console.error("Local storage failed", e);
+                alert("Your phone storage is full! You must delete old data to save new data.");
             }
 
             // 2. Fetch from cloud to check for updates from other devices
@@ -574,13 +580,19 @@
                     if (!response.ok) throw new Error("Network error");
                     const data = await response.json();
                     
-                    // Only overwrite local if cloud has ACTUAL data
-                    if (data.record && data.record.inventory && data.record.inventory.length > 0) {
-                        state = data.record;
-                        localStorage.setItem('godieFarmState', JSON.stringify(state));
-                        updateUI();
-                        console.log("Loaded latest data from cloud!");
-                        updateSyncStatus('synced', 'Synced');
+                    if (data.record && data.record.inventory) {
+                        // COMPARE TIMESTAMPS: Only overwrite if cloud is NEWER than phone
+                        if (data.record.lastUpdated && data.record.lastUpdated > (state.lastUpdated || 0)) {
+                            console.log("Cloud has newer data. Pulling down...");
+                            state = data.record;
+                            localStorage.setItem('godieFarmState', JSON.stringify(state));
+                            updateUI();
+                            updateSyncStatus('synced', 'Synced');
+                        } else {
+                            // Phone has newer data. Push it up!
+                            console.log("Phone has newer data. Pushing up...");
+                            saveState(); 
+                        }
                     } else {
                         // Cloud is empty, but we have local data. Push local to cloud.
                         console.log("Cloud is empty, pushing local data up.");
@@ -594,9 +606,18 @@
         }
 
         async function saveState() {
-            // 1. Save locally (Always safe)
-            localStorage.setItem('godieFarmState', JSON.stringify(state));
-            updateUI();
+            // Update the timestamp to right now
+            state.lastUpdated = Date.now();
+
+            // 1. Save locally (Wrapped in try/catch to prevent crash if storage is full)
+            try {
+                localStorage.setItem('godieFarmState', JSON.stringify(state));
+                updateUI();
+            } catch (e) {
+                console.error("Local storage is full!", e);
+                alert("CRITICAL: Your phone's storage is full. The app cannot save new data. Please export a backup and clear old data.");
+                return; // Stop here so we don't try to sync broken data
+            }
             
             // 2. Push to cloud
             if (BIN_ID !== 'YOUR_BIN_ID_HERE') {
@@ -617,6 +638,9 @@
                     } else {
                         const errText = await response.text();
                         console.error("Sync failed:", errText);
+                        if (errText.includes("Payload Too Large")) {
+                            alert("Sync Failed: The data is too large for the free cloud database. You need to upgrade JSONBin or split your data.");
+                        }
                         updateSyncStatus('error', 'Sync Failed');
                     }
                 } catch (e) {
@@ -1174,4 +1198,4 @@
         loadState();
     </script>
 </body>
-        </html>
+    </html>
