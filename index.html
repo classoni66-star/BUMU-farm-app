@@ -4,17 +4,49 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Godie Farm Supply</title>
-    <!-- PWA Meta Tags -->
     <meta name="theme-color" content="#2e7d32">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Godie Farm">
-    <!-- Google Fonts & Font Awesome -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
+    <script>
+        // ============================================================
+        // 🚨 CACHE BUSTER — MUST RUN BEFORE ANYTHING ELSE 🚨
+        // Bump APP_VERSION every time you deploy new code.
+        // ============================================================
+        (function() {
+            var APP_VERSION = 'v4.0.0'; // <-- BUMP THIS EVERY DEPLOY
+            try {
+                if (localStorage.getItem('__appVersion') === APP_VERSION) return;
+                localStorage.setItem('__appVersion', APP_VERSION);
+                console.log('[Godie] Version changed — clearing caches for', APP_VERSION);
+
+                var reloadOnce = function() {
+                    if (!sessionStorage.getItem('__godieReloaded')) {
+                        sessionStorage.setItem('__godieReloaded', '1');
+                        location.reload(true);
+                    }
+                };
+
+                var tasks = [];
+                if ('caches' in window) {
+                    tasks.push(caches.keys().then(function(names) {
+                        return Promise.all(names.map(function(n) { return caches.delete(n); }));
+                    }));
+                }
+                if ('serviceWorker' in navigator) {
+                    tasks.push(navigator.serviceWorker.getRegistrations().then(function(regs) {
+                        return Promise.all(regs.map(function(r) { return r.unregister(); }));
+                    }));
+                }
+                Promise.all(tasks).then(reloadOnce).catch(reloadOnce);
+            } catch (e) { console.error('[Godie] cache buster failed:', e); }
+        })();
+    </script>
+
     <style>
-        /* --- YOUR CSS REMAINS EXACTLY THE SAME (I've included it fully for copy-paste) --- */
         :root { --primary: #2e7d32; --primary-light: #4caf50; --secondary: #f57c00; --bg: #f4f7f6; --text-main: #333; --text-muted: #777; --white: #ffffff; --danger: #d32f2f; --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); --border-radius: 12px; }
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent;}
         body { background-color: var(--bg); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
@@ -265,21 +297,19 @@
         </div>
     </div>
 
-    <!-- SUPABASE CLIENT LIBRARY -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script>
         // =====================================================================
-        // 🚨 STEP 1: PASTE YOUR SUPABASE CREDENTIALS HERE 🚨
+        // 🚨 PASTE YOUR SUPABASE CREDENTIALS HERE 🚨
         // =====================================================================
-        const SUPABASE_URL = 'https://pwmcbperwizygmpswkjp.supabase.co/rest/v1/Ledger'; // e.g. https://xyz.supabase.co
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB3bWNicGVyd2l6eWdtcHN3a2pwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNTM2NjIsImV4cCI6MjExMjcyOTY2Mn0.WMJMpRiOxvcgln2KY_JCmzMVMXVuqi7GyFTnUKbPVew'; // e.g. eyJhbGci...
+        const SUPABASE_URL = 'https://pwmcbperwizygmpswkjp.supabase.co/rest/v1/';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB3bWNicGVyd2l6eWdtcHN3a2pwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNTM2NjIsImV4cCI6MjExMjcyOTY2Mn0.WMJMpRiOxvcgln2KY_JCmzMVMXVuqi7GyFTnUKbPVew';
         // =====================================================================
 
         const { createClient } = supabase;
         const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        // --- GLOBAL VARIABLES ---
         let state = { inventory: [], sales: [], expenses: [], lastUpdated: 0 };
         let currentReportFilter = 'today';
         let pendingBulkReports = [];
@@ -300,486 +330,62 @@
             else if(status === 'error') icon.className = 'fas fa-cloud-xmark';
         }
 
-        // --- THE WHATSAPP-STYLE SYNC LOGIC ---
+        // Explain Supabase errors in plain English (no more silent failures)
+        function explainSupabaseError(error, context) {
+            const msg = (error && error.message) || String(error);
+            const code = error && error.code;
+            let human = '';
+            if (code === '42501' || /row.level security|RLS|policy/i.test(msg)) {
+                human = 'Row Level Security is blocking access. In Supabase → Table Editor → ledger → disable RLS (or add a policy allowing anon SELECT/INSERT/UPDATE).';
+            } else if (code === '42P01' || /relation.*does not exist/i.test(msg)) {
+                human = 'The "ledger" table does not exist. Create it in Supabase with columns: id (bigint primary key) and data (jsonb).';
+            } else if (code === '42703' || /column.*does not exist/i.test(msg)) {
+                human = 'The ledger table is missing a required column. It needs: id (bigint, primary key) and data (jsonb).';
+            } else if (/JWT|api key|apikey|invalid api/i.test(msg)) {
+                human = 'Your Supabase anon key is invalid. Check SUPABASE_ANON_KEY at the top of the script.';
+            } else if (/failed to fetch|network|networkerror/i.test(msg)) {
+                human = 'Could not reach Supabase. Check your internet connection.';
+            } else {
+                human = msg;
+            }
+            alert(`${context}\n\n🔴 ${human}\n\n(Code: ${code || 'n/a'})\n(Details: ${msg})`);
+        }
+
+        // ---------- LOAD ----------
         async function loadState() {
-            // 1. Load from local storage instantly so the app doesn't freeze
+            // 1. Instant local read
             try {
                 const saved = localStorage.getItem('godieFarmStateV2');
                 if (saved) {
-                    state = JSON.parse(saved);
-                    updateUI();
+                    const parsed = JSON.parse(saved);
+                    if (parsed && Array.isArray(parsed.sales)) {
+                        state = parsed;
+                        updateUI();
+                    }
                 }
-            } catch (e) { console.error("Local storage read failed", e); }
+            } catch (e) { console.error('Local read failed:', e); }
 
-            // 2. Fetch the absolute latest from Supabase
+            // 2. Pull from cloud
             updateSyncStatus('syncing', 'Checking Cloud...');
             try {
                 const { data, error } = await _supabase
                     .from('ledger')
                     .select('data')
                     .eq('id', 1)
-                    .single();
+                    .maybeSingle(); // maybeSingle avoids "no rows" errors
 
-                if (error && error.code !== 'PGRST116') throw error; // Ignore "No rows found"
+                if (error) throw error;
 
                 if (data && data.data) {
-                    // Cloud has data! Check if it's newer than local
                     const cloudData = data.data;
-                    if (cloudData.lastUpdated > (state.lastUpdated || 0)) {
+                    const cloudTime = Number(cloudData.lastUpdated) || 0;
+                    const localTime = Number(state.lastUpdated) || 0;
+
+                    if (cloudTime > localTime) {
+                        // Cloud is newer → adopt it
                         state = cloudData;
                         localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
                         updateUI();
-                    }
-                } else {
-                    // Cloud is completely empty. Seed it with local data.
-                    await saveState();
-                }
-                updateSyncStatus('synced', 'Synced');
-            } catch (error) {
-                console.error("Cloud Load Error:", error);
-                updateSyncStatus('error', 'Offline');
-            }
-        }
-
-        async function saveState() {
-            state.lastUpdated = Date.now();
-            
-            // 1. Always save locally first (Instant, works offline)
-            try {
-                localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
-                updateUI();
-            } catch (e) {
-                console.error("Local Save Error", e);
-            }
-
-            // 2. Push to Supabase in the background
-            updateSyncStatus('syncing', 'Saving...');
-            try {
-                const { error } = await _supabase
-                    .from('ledger')
-                    .upsert({ id: 1, data: state }, { onConflict: 'id' });
-
-                if (error) throw error;
-                updateSyncStatus('synced', 'Synced');
-            } catch (error) {
-                console.error("Cloud Save Error:", error);
-                updateSyncStatus('error', 'Sync Failed');
-            }
-        }
-
-        // --- THE REST OF YOUR APP LOGIC (Fixed Bugs) ---
-        function isSameDay(dateStr, compareDate) {
-            const d1 = new Date(dateStr);
-            return d1.getDate() === compareDate.getDate() && d1.getMonth() === compareDate.getMonth() && d1.getFullYear() === compareDate.getFullYear();
-        }
-        function isThisWeek(dateStr) {
-            const d = new Date(dateStr);
-            const now = new Date();
-            const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
-            startOfWeek.setHours(0,0,0,0);
-            return d >= startOfWeek;
-        }
-        function getMonthKey(dateStr) {
-            const d = new Date(dateStr);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        }
-        function normalizeDate(dateStr) {
-            const d = new Date(dateStr);
-            return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-        }
-
-        function updateUI() {
-            const today = new Date();
-            const todaySales = state.sales.filter(s => isSameDay(s.date, today));
-            const todayExpenses = state.expenses.filter(e => isSameDay(e.date, today));
-            
-            const todSalesAmt = todaySales.reduce((sum, s) => sum + s.totalRevenue, 0);
-            const todProfitAmt = todaySales.reduce((sum, s) => sum + s.totalProfit, 0);
-            const todExpAmt = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
-            
-            document.getElementById('dash-sales').innerText = todSalesAmt.toLocaleString();
-            document.getElementById('dash-profit').innerText = todProfitAmt.toLocaleString();
-            document.getElementById('dash-expenses').innerText = todExpAmt.toLocaleString();
-            document.getElementById('dash-fund').innerText = (todSalesAmt - todExpAmt).toLocaleString();
-
-            const recentTbody = document.getElementById('recent-transactions');
-            recentTbody.innerHTML = '';
-            const allTrans = [...todaySales.map(s => ({...s, type: 'Sale'})), ...todayExpenses.map(e => ({...e, type: 'Expense'}))].reverse();
-            if (allTrans.length === 0) recentTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999;">No transactions today yet.</td></tr>';
-            else allTrans.forEach(t => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td><span style="color: ${t.type === 'Sale' ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${t.type}</span></td><td>${t.itemName || t.desc}</td><td>${(t.totalRevenue || t.amount).toLocaleString()}</td>`;
-                recentTbody.appendChild(tr);
-            });
-
-            const invTbody = document.getElementById('inventory-list');
-            invTbody.innerHTML = '';
-            state.inventory.forEach(item => {
-                const profitMargin = item.sellPrice - item.buyPrice;
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td><strong>${item.name}</strong></td><td>${item.buyPrice.toLocaleString()}</td><td>${item.sellPrice.toLocaleString()}</td><td class="${profitMargin >= 0 ? 'text-profit' : 'text-danger'}">${profitMargin.toLocaleString()}</td><td><span style="background: ${item.stock > 5 ? '#e8f5e9' : '#ffebee'}; color: ${item.stock > 5 ? '#2e7d32' : '#d32f2f'}; padding: 4px 8px; border-radius: 4px; font-weight:600;">${item.stock}</span></td>`;
-                invTbody.appendChild(tr);
-            });
-
-            const saleSelect = document.getElementById('sale-item');
-            saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
-            state.inventory.forEach(item => {
-                if (item.stock > 0) saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`;
-            });
-
-            const salesTbody = document.getElementById('sales-list');
-            salesTbody.innerHTML = '';
-            if(todaySales.length === 0) salesTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">No sales today.</td></tr>';
-            todaySales.forEach(sale => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${sale.itemName}</td><td>${sale.qty}</td><td>${sale.totalRevenue.toLocaleString()}</td><td class="${sale.totalProfit >= 0 ? 'text-profit' : 'text-danger'}">${sale.totalProfit.toLocaleString()}</td>`;
-                salesTbody.appendChild(tr);
-            });
-
-            const expTbody = document.getElementById('expenses-list');
-            expTbody.innerHTML = '';
-            if(todayExpenses.length === 0) expTbody.innerHTML = '<tr><td colspan="2" style="text-align:center; color:#999;">No expenses today.</td></tr>';
-            todayExpenses.forEach(exp => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${exp.desc}</td><td class="text-danger">${exp.amount.toLocaleString()}</td>`;
-                expTbody.appendChild(tr);
-            });
-
-            populateMonthDropdown();
-            generateReport(currentReportFilter);
-        }
-
-        function populateMonthDropdown() {
-            const select = document.getElementById('report-month-select');
-            const currentVal = select.value;
-            const allDates = [...state.sales.map(s => s.date), ...state.expenses.map(e => e.date)];
-            const uniqueMonths = [...new Set(allDates.map(d => getMonthKey(d)))].sort().reverse();
-
-            select.innerHTML = '<option value="">-- Search & Select Month --</option>';
-            uniqueMonths.forEach(monthKey => {
-                const [year, month] = monthKey.split('-');
-                const date = new Date(year, month - 1, 1);
-                const label = date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-                select.innerHTML += `<option value="${monthKey}">${label}</option>`;
-            });
-            if (currentVal && uniqueMonths.includes(currentVal)) select.value = currentVal;
-        }
-
-        function handleMonthSelect(monthKey) {
-            if (!monthKey) return; 
-            document.querySelectorAll('.filter-buttons .btn').forEach(b => b.classList.remove('active'));
-            currentReportFilter = `month_${monthKey}`;
-            generateReport(currentReportFilter);
-        }
-
-        function setReportFilter(filter, btnElement) {
-            currentReportFilter = filter;
-            document.getElementById('report-month-select').value = ""; 
-            document.querySelectorAll('.filter-buttons .btn').forEach(b => b.classList.remove('active'));
-            btnElement.classList.add('active');
-            generateReport(filter);
-        }
-
-        function generateReport(filter) {
-            const today = new Date();
-            let filteredSales = [], filteredExpenses = [], reportLabel = "";
-
-            if (filter === 'today') {
-                filteredSales = state.sales.filter(s => isSameDay(s.date, today));
-                filteredExpenses = state.expenses.filter(e => isSameDay(e.date, today));
-                reportLabel = "Today";
-            } else if (filter === 'week') {
-                filteredSales = state.sales.filter(s => isThisWeek(s.date));
-                filteredExpenses = state.expenses.filter(e => isThisWeek(e.date));
-                reportLabel = "This Week";
-            } else if (filter === 'all') {
-                filteredSales = state.sales; filteredExpenses = state.expenses;
-                reportLabel = "All Time";
-            } else if (filter.startsWith('month_')) {
-                const targetMonth = filter.replace('month_', '');
-                filteredSales = state.sales.filter(s => getMonthKey(s.date) === targetMonth);
-                filteredExpenses = state.expenses.filter(e => getMonthKey(e.date) === targetMonth);
-                const [year, month] = targetMonth.split('-');
-                reportLabel = new Date(year, month - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-            }
-
-            document.getElementById('rep-label').innerText = `(${reportLabel})`;
-
-            const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
-            const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
-            const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
-            const netCashFlow = totalSales - totalExpenses;
-
-            document.getElementById('rep-sales').innerText = totalSales.toLocaleString();
-            document.getElementById('rep-profit').innerText = totalProfit.toLocaleString();
-            document.getElementById('rep-expenses').innerText = totalExpenses.toLocaleString();
-            document.getElementById('rep-fund').innerText = netCashFlow.toLocaleString();
-
-            const combinedLogs = [
-                ...filteredSales.map(s => ({ type: 'Sale', date: s.date, desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
-                ...filteredExpenses.map(e => ({ type: 'Expense', date: e.date, desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
-            ].sort((a, b) => new Date(b.date) - new Date(a.date));
-
-            const logsTbody = document.getElementById('detailed-logs-list');
-            logsTbody.innerHTML = '';
-            if(combinedLogs.length === 0) logsTbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999;">No transactions found.</td></tr>';
-            else {
-                combinedLogs.forEach(log => {
-                    const displayDate = new Date(log.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-                    const isSale = log.type === 'Sale';
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `<td>${displayDate}</td><td><span style="color: ${isSale ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${log.type}</span></td><td>${log.desc}</td><td>${log.qty}</td><td class="${isSale ? 'text-profit' : 'text-danger'}">${log.amount.toLocaleString()}</td><td class="${log.profit >= 0 ? 'text-profit' : 'text-danger'}">${isSale ? log.profit.toLocaleString() : '-'}</td>`;
-                    logsTbody.appendChild(tr);
-                });
-            }
-        }
-
-        function downloadReportCSV() {
-            // (CSV download logic remains the same)
-            const today = new Date();
-            let filteredSales = [], filteredExpenses = [];
-            if (currentReportFilter === 'today') {
-                filteredSales = state.sales.filter(s => isSameDay(s.date, today));
-                filteredExpenses = state.expenses.filter(e => isSameDay(e.date, today));
-            } else if (currentReportFilter === 'week') {
-                filteredSales = state.sales.filter(s => isThisWeek(s.date));
-                filteredExpenses = state.expenses.filter(e => isThisWeek(e.date));
-            } else if (currentReportFilter === 'all') {
-                filteredSales = state.sales; filteredExpenses = state.expenses;
-            } else if (currentReportFilter.startsWith('month_')) {
-                const targetMonth = currentReportFilter.replace('month_', '');
-                filteredSales = state.sales.filter(s => getMonthKey(s.date) === targetMonth);
-                filteredExpenses = state.expenses.filter(e => getMonthKey(e.date) === targetMonth);
-            }
-            const combinedLogs = [
-                ...filteredSales.map(s => ({ type: 'Sale', date: new Date(s.date).toLocaleDateString('en-GB'), desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
-                ...filteredExpenses.map(e => ({ type: 'Expense', date: new Date(e.date).toLocaleDateString('en-GB'), desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
-            ].sort((a, b) => new Date(a.date) - new Date(b.date));
-            if (combinedLogs.length === 0) { alert("No data to download."); return; }
-            let csvContent = "Date,Type,Item/Description,Quantity,Amount (UGX),Profit (UGX)\n";
-            combinedLogs.forEach(row => { csvContent += `"${row.date}","${row.type}","${row.desc}","${row.qty}",${row.amount},${row.profit}\n`; });
-            const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
-            const totalExp = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
-            const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
-            csvContent += `\n\nSUMMARY,,,,\nTotal Sales,,,,"${totalSales}"\nTotal Expenses,,,,"${totalExp}"\nNet Cash Flow,,,,"${totalSales - totalExp}"\nTotal Profit,,,,"${totalProfit}"\n`;
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
-            link.download = `Godie_Farm_Report_${currentReportFilter}.csv`;
-            link.style.visibility = 'hidden'; document.body.appendChild(link); link.click(); document.body.removeChild(link);
-        }
-
-        function switchTab(tabId, element) {
-            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-            document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
-            document.getElementById(tabId).classList.add('active');
-            element.classList.add('active');
-            const titles = { 'dashboard': 'Dashboard', 'inventory': 'Inventory', 'sales': 'Point of Sale', 'expenses': 'Expenses', 'reports': 'Financial Reports' };
-            document.getElementById('page-title').innerText = titles[tabId];
-            if (window.innerWidth <= 768) toggleSidebar();
-        }
-
-        document.getElementById('inventory-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            state.inventory.push({ id: Date.now(), name: document.getElementById('inv-name').value, buyPrice: parseFloat(document.getElementById('inv-buy').value), sellPrice: parseFloat(document.getElementById('inv-sell').value), stock: parseInt(document.getElementById('inv-stock').value) });
-            saveState(); e.target.reset();
-        });
-
-        document.getElementById('sales-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const itemId = parseInt(document.getElementById('sale-item').value);
-            const qty = parseInt(document.getElementById('sale-qty').value);
-            const invItem = state.inventory.find(i => i.id === itemId);
-            if (invItem && invItem.stock >= qty) {
-                invItem.stock -= qty;
-                const profitMargin = 0.20 + (Math.random() * 0.20); 
-                const revenue = invItem.sellPrice * qty;
-                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: revenue, totalProfit: revenue * profitMargin, date: new Date().toISOString() });
-                saveState(); e.target.reset();
-            } else { alert('Not enough stock!'); }
-        });
-
-        document.getElementById('expense-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            state.expenses.push({ id: Date.now(), desc: document.getElementById('exp-desc').value, amount: parseFloat(document.getElementById('exp-amount').value), date: new Date().toISOString() });
-            saveState(); e.target.reset();
-        });
-
-        let clickCount = 0, clickTimer;
-        document.getElementById('secret-trigger').addEventListener('click', () => {
-            clickCount++; clearTimeout(clickTimer); clickTimer = setTimeout(() => { clickCount = 0; }, 800);
-            if (clickCount === 5) { clickCount = 0; resetAdminModal(); document.getElementById('admin-modal').classList.add('active'); }
-        });
-
-        function closeModal(id) { document.getElementById(id).classList.remove('active'); resetAdminModal(); }
-        function resetAdminModal() {
-            document.getElementById('admin-input-section').style.display = 'block';
-            document.getElementById('admin-preview-section').style.display = 'none';
-            document.getElementById('bulk-report-text').value = '';
-            document.getElementById('replace-data-checkbox').checked = false;
-            pendingBulkReports = [];
-        }
-
-        // --- FIXED BULK UPLOAD LOGIC (The 0 Days Bug) ---
-        function parseBulkReport(btnElement) {
-            const text = document.getElementById('bulk-report-text').value.trim();
-            if (!text) { alert('Please paste some text first.'); return; }
-            const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
-            btnElement.disabled = true;
-
-            setTimeout(() => {
-                const lines = text.split('\n');
-                pendingBulkReports = [];
-                let currentReport = null;
-                const dateRegex = /date[:\s]+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
-
-                lines.forEach(line => {
-                    const cleanLine = line.trim();
-                    if (!cleanLine) return;
-                    const dateMatch = cleanLine.match(dateRegex);
-                    if (dateMatch) {
-                        if (currentReport) { pendingBulkReports.push(currentReport); }
-                        const parsedDate = new Date(dateMatch[1]);
-                        currentReport = {
-                            date: isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString(),
-                            normalizedDate: isNaN(parsedDate.getTime()) ? normalizeDate(new Date()) : normalizeDate(parsedDate),
-                            dateString: isNaN(parsedDate.getTime()) ? "Invalid Date (Used Today)" : parsedDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
-                            sales: [], expenses: []
-                        };
-                        return;
-                    }
-                    if (currentReport) {
-                        const lowerLine = cleanLine.toLowerCase();
-                        if (lowerLine.includes('sale') || lowerLine.includes('sold')) {
-                            const numbers = cleanLine.match(/\d+(\.\d+)?/g);
-                            if (numbers && numbers.length >= 2) {
-                                const qty = parseFloat(numbers[numbers.length - 2]);
-                                const totalAmount = parseFloat(numbers[numbers.length - 1]);
-                                let itemName = cleanLine.replace(/sale:?|sold:?/i, '').replace(numbers[numbers.length - 2], '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
-                                let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
-                                const profitMarginPercent = 0.20 + (Math.random() * 0.20);
-                                if (invItem) { invItem.buyPrice = (totalAmount / qty) * (1 - profitMarginPercent); }
-                                else { invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: (totalAmount/qty) * (1 - profitMarginPercent), sellPrice: totalAmount/qty, stock: 0 }; state.inventory.push(invItem); }
-                                currentReport.sales.push({ itemId: invItem.id, itemName: invItem.name, qty: qty, totalRevenue: totalAmount, totalProfit: totalAmount * profitMarginPercent });
-                            }
-                        } else if (lowerLine.includes('expense') || lowerLine.includes('spent') || lowerLine.includes('bought')) {
-                            const numbers = cleanLine.match(/\d+(\.\d+)?/g);
-                            if (numbers) {
-                                const amount = parseFloat(numbers[numbers.length - 1]);
-                                let desc = cleanLine.replace(/expense:?|spent:?|bought:?/i, '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
-                                if (!desc) desc = "General Expense";
-                                currentReport.expenses.push({ desc, amount });
-                            }
-                        }
-                    }
-                });
-                if (currentReport) { pendingBulkReports.push(currentReport); }
-
-                if (pendingBulkReports.length === 0) {
-                    alert("Could not find any valid 'Date:' blocks in the text.");
-                    btnElement.innerHTML = originalText; btnElement.disabled = false; return;
-                }
-
-                let previewHTML = `<strong>Found ${pendingBulkReports.length} Day(s) of Data:</strong><br><br>`;
-                pendingBulkReports.forEach(rep => {
-                    const daySales = rep.sales.reduce((sum, s) => sum + s.totalRevenue, 0);
-                    const dayProfit = rep.sales.reduce((sum, s) => sum + s.totalProfit, 0);
-                    const dayExp = rep.expenses.reduce((sum, e) => sum + e.amount, 0);
-                    previewHTML += `<div class="preview-day-block"><div class="preview-date-header"><i class="far fa-calendar-alt"></i> ${rep.dateString}</div><div style="color: #333; font-size: 0.8rem; margin-bottom: 5px;"><strong>Sales:</strong> ${rep.sales.length} items (UGX ${daySales.toLocaleString()})<br><strong>Expenses:</strong> ${rep.expenses.length} items (UGX ${dayExp.toLocaleString()})<br><strong>Est. Profit (20-40%):</strong> <span style="color: green; font-weight:bold;">UGX ${dayProfit.toLocaleString()}</span></div></div>`;
-                });
-                document.getElementById('admin-preview-text').innerHTML = previewHTML;
-                document.getElementById('admin-input-section').style.display = 'none';
-                document.getElementById('admin-preview-section').style.display = 'block';
-                btnElement.innerHTML = originalText; btnElement.disabled = false;
-            }, 800);
-        }
-
-        function confirmBulkUpdate(btnElement) {
-            if (pendingBulkReports.length === 0) return;
-            const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-            btnElement.disabled = true;
-            const isReplace = document.getElementById('replace-data-checkbox').checked;
-            
-            // Capture lengths BEFORE we close the modal (because closing resets the array)
-            const daysCount = pendingBulkReports.length;
-
-            setTimeout(() => {
-                let totalRecordsAdded = 0;
-                pendingBulkReports.forEach(report => {
-                    if (isReplace) {
-                        state.sales = state.sales.filter(s => normalizeDate(s.date) !== report.normalizedDate);
-                        state.expenses = state.expenses.filter(e => normalizeDate(e.date) !== report.normalizedDate);
-                    }
-                    report.sales.forEach(newSale => {
-                        const invItem = state.inventory.find(i => i.id === newSale.itemId);
-                        if (invItem) { invItem.stock -= newSale.qty; }
-                        state.sales.push({ id: Date.now() + Math.random(), itemId: newSale.itemId, itemName: newSale.itemName, qty: newSale.qty, totalRevenue: newSale.totalRevenue, totalProfit: newSale.totalProfit, date: report.date });
-                        totalRecordsAdded++;
-                    });
-                    report.expenses.forEach(newExp => {
-                        state.expenses.push({ id: Date.now() + Math.random(), desc: newExp.desc, amount: newExp.amount, date: report.date });
-                        totalRecordsAdded++;
-                    });
-                });
-                
-                saveState();
-                btnElement.innerHTML = originalText;
-                btnElement.disabled = false;
-                
-                // ALERT FIRST (using the captured length), THEN CLOSE MODAL
-                alert(`Success! ${daysCount} days processed. ${totalRecordsAdded} total records saved to cloud.`);
-                closeModal('admin-modal');
-            }, 800);
-        }
-
-        function recalculateAllProfits(btnElement) {
-            if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule. Do you want to proceed?")) return;
-            const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
-            btnElement.disabled = true;
-            setTimeout(() => {
-                let updatedCount = 0;
-                state.sales.forEach(sale => {
-                    sale.totalProfit = sale.totalRevenue * (0.20 + (Math.random() * 0.20));
-                    const invItem = state.inventory.find(i => i.id === sale.itemId || i.name.toLowerCase() === sale.itemName.toLowerCase());
-                    if (invItem) invItem.buyPrice = (sale.totalRevenue / sale.qty) * (1 - (sale.totalProfit / sale.totalRevenue));
-                    updatedCount++;
-                });
-                saveState();
-                btnElement.innerHTML = originalText; btnElement.disabled = false;
-                alert(`Success! ${updatedCount} sales records have been recalculated.`);
-                closeModal('admin-modal');
-            }, 1000);
-        }
-
-        function exportData() {
-            const dataStr = JSON.stringify(state, null, 2);
-            const blob = new Blob([dataStr], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a"); link.href = url;
-            link.download = `Godie_Farm_Backup_${new Date().toISOString().split('T')[0]}.json`;
-            document.body.appendChild(link); link.click(); document.body.removeChild(link); URL.revokeObjectURL(url);
-        }
-
-        function importData(event) {
-            const file = event.target.files[0]; if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const importedState = JSON.parse(e.target.result);
-                    if (importedState.inventory && importedState.sales && importedState.expenses) {
-                        if(confirm("Are you sure you want to restore this data? It will overwrite your current local data.")) {
-                            state = importedState; saveState(); alert("Data successfully restored!"); closeModal('admin-modal');
-                        }
-                    } else { alert("Invalid backup file format."); }
-                } catch (err) { alert("Error reading file."); }
-            };
-            reader.readAsText(file);
-        }
-
-        document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        loadState();
-    </script>
-</body>
-                                                                     </html>
+                        updateSyncStatus('synced', 'Synced');
+                    } else if (localTime > cloudTime) {
+                        //
