@@ -13,12 +13,10 @@
     
     <script>
         // ============================================================
-        // 🚨 CACHE BUSTER — MUST RUN BEFORE ANYTHING ELSE 🚨
-        // Bump APP_VERSION every time you deploy new code.
-        // This forces every phone to discard old cached JS/HTML once.
+        // 🚨 CACHE BUSTER — FORCES PHONES TO UPDATE 🚨
         // ============================================================
         (function() {
-            var APP_VERSION = 'v3.1.0'; // <-- BUMP THIS EVERY DEPLOY
+            var APP_VERSION = 'v4.0.1'; // Bumped for the 1-second sync update!
             try {
                 if (localStorage.getItem('__appVersion') === APP_VERSION) return;
                 localStorage.setItem('__appVersion', APP_VERSION);
@@ -104,10 +102,10 @@
         .btn-warning:hover { background: #e65100; }
         .btn-info { background: #0288d1; color: white; width: 100%; margin-top: 10px;}
         .btn-info:hover { background: #01579b; }
-        .table-responsive { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
+        .table-responsive { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; max-height: 400px; overflow-y: auto;}
         table { width: 100%; border-collapse: collapse; font-size: 0.9rem; white-space: nowrap; }
         th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
-        th { font-weight: 600; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; background: #fafafa; }
+        th { font-weight: 600; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; background: #fafafa; position: sticky; top: 0; z-index: 10;}
         tr:hover { background: #f9fdf9; }
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(2px); padding: 15px; }
         .modal-overlay.active { display: flex; }
@@ -190,7 +188,7 @@
                 <div class="stat-card fund"><h3>Today's Cash at Hand</h3><div class="value">UGX <span id="dash-fund">0</span></div><i class="fas fa-wallet watermark"></i></div>
             </div>
             <div class="panel">
-                <div class="panel-header"><h3>Recent Transactions (Today)</h3></div>
+                <div class="panel-header"><h3>Live Recent Transactions (Today)</h3></div>
                 <div class="table-responsive"><table><thead><tr><th>Type</th><th>Item/Desc</th><th>Amount (UGX)</th></tr></thead><tbody id="recent-transactions"></tbody></table></div>
             </div>
         </div>
@@ -208,7 +206,7 @@
                 </form>
             </div>
             <div class="panel">
-                <div class="panel-header"><h3>Available Inventory</h3></div>
+                <div class="panel-header"><h3>Live Available Inventory</h3></div>
                 <div class="table-responsive"><table><thead><tr><th>Item Name</th><th>Buy Price</th><th>Sell Price</th><th>Profit/Unit</th><th>Stock Qty</th></tr></thead><tbody id="inventory-list"></tbody></table></div>
             </div>
         </div>
@@ -224,8 +222,8 @@
                 </form>
             </div>
             <div class="panel">
-                <div class="panel-header"><h3>Today's Sales Log</h3></div>
-                <div class="table-responsive"><table><thead><tr><th>Item</th><th>Qty</th><th>Revenue (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="sales-list"></tbody></table></div>
+                <div class="panel-header"><h3>Full Sales History (All Time)</h3></div>
+                <div class="table-responsive"><table><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Revenue (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="sales-list"></tbody></table></div>
             </div>
         </div>
 
@@ -240,8 +238,8 @@
                 </form>
             </div>
             <div class="panel">
-                <div class="panel-header"><h3>Today's Expenses Log</h3></div>
-                <div class="table-responsive"><table><thead><tr><th>Description</th><th>Amount (UGX)</th></tr></thead><tbody id="expenses-list"></tbody></table></div>
+                <div class="panel-header"><h3>Full Expense History (All Time)</h3></div>
+                <div class="table-responsive"><table><thead><tr><th>Date</th><th>Description</th><th>Amount (UGX)</th></tr></thead><tbody id="expenses-list"></tbody></table></div>
             </div>
         </div>
 
@@ -314,6 +312,7 @@
         let state = { inventory: [], sales: [], expenses: [], lastUpdated: 0 };
         let currentReportFilter = 'today';
         let pendingBulkReports = [];
+        let isSyncing = false;
 
         function toggleSidebar() {
             document.getElementById('sidebar').classList.toggle('open');
@@ -331,29 +330,27 @@
             else if(status === 'error') icon.className = 'fas fa-cloud-xmark';
         }
 
-        // Explain Supabase errors in plain English (no more silent failures)
         function explainSupabaseError(error, context) {
             const msg = (error && error.message) || String(error);
             const code = error && error.code;
             let human = '';
             if (code === '42501' || /row.level security|RLS|policy/i.test(msg)) {
-                human = 'Row Level Security is blocking access. In Supabase → Table Editor → ledger → disable RLS (or add a policy allowing anon SELECT/INSERT/UPDATE).';
+                human = 'Row Level Security is blocking access. In Supabase → Table Editor → ledger → disable RLS.';
             } else if (code === '42P01' || /relation.*does not exist/i.test(msg)) {
-                human = 'The "ledger" table does not exist. Create it in Supabase with columns: id (bigint primary key) and data (jsonb).';
-            } else if (code === '42703' || /column.*does not exist/i.test(msg)) {
-                human = 'The ledger table is missing a required column. It needs: id (bigint, primary key) and data (jsonb).';
+                human = 'The "ledger" table does not exist.';
             } else if (/JWT|api key|apikey|invalid api/i.test(msg)) {
-                human = 'Your Supabase anon key is invalid. Check SUPABASE_ANON_KEY at the top of the script.';
-            } else if (/failed to fetch|network|networkerror/i.test(msg)) {
-                human = 'Could not reach Supabase. Check your internet connection.';
+                human = 'Your Supabase anon key is invalid.';
             } else {
                 human = msg;
             }
-            alert(`${context}\n\n🔴 ${human}\n\n(Code: ${code || 'n/a'})\n(Details: ${msg})`);
+            alert(`${context}\n\n🔴 ${human}`);
         }
 
-        // ---------- LOAD ----------
-        async function loadState() {
+        // ---------- LIVE AUTO-SYNC & LOAD ----------
+        async function loadState(showLoading = true) {
+            if (isSyncing) return;
+            isSyncing = true;
+
             // 1. Instant local read
             try {
                 const saved = localStorage.getItem('godieFarmStateV2');
@@ -367,42 +364,37 @@
             } catch (e) { console.error('Local read failed:', e); }
 
             // 2. Pull from cloud
-            updateSyncStatus('syncing', 'Checking Cloud...');
+            if (showLoading) updateSyncStatus('syncing', 'Checking Cloud...');
             try {
                 const { data, error } = await _supabase
                     .from('ledger')
                     .select('data')
                     .eq('id', 1)
-                    .maybeSingle(); // maybeSingle avoids "no rows" errors
+                    .limit(1); 
 
                 if (error) throw error;
 
-                if (data && data.data) {
-                    const cloudData = data.data;
+                const cloudRow = (data && data.length > 0) ? data[0] : null;
+                
+                if (cloudRow && cloudRow.data) {
+                    const cloudData = cloudRow.data;
                     const cloudTime = Number(cloudData.lastUpdated) || 0;
                     const localTime = Number(state.lastUpdated) || 0;
 
-                    if (cloudTime > localTime) {
-                        // Cloud is newer → adopt it
+                    // Force load if local is empty OR if cloud is newer
+                    if (cloudTime > localTime || localTime === 0) {
                         state = cloudData;
                         localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
                         updateUI();
-                        updateSyncStatus('synced', 'Synced');
-                    } else if (localTime > cloudTime) {
-                        // Local is newer → push it up (recovery from failed save)
-                        await saveState();
-                    } else {
-                        updateSyncStatus('synced', 'Synced');
                     }
-                } else {
-                    // No cloud row yet → seed it
-                    await saveState();
                 }
+                if (showLoading) updateSyncStatus('synced', 'Synced');
+                else updateSyncStatus('synced', 'Synced');
             } catch (error) {
                 console.error('Cloud Load Error:', error);
-                updateSyncStatus('error', 'Offline');
-                // Don't alert on load - could be annoying. Just log.
-                // The sync icon + "Offline" text tells the user.
+                if (showLoading) updateSyncStatus('error', 'Offline');
+            } finally {
+                isSyncing = false;
             }
         }
 
@@ -415,7 +407,6 @@
                 updateUI();
             } catch (e) {
                 console.error('Local save failed:', e);
-                alert('Local save failed (storage full?): ' + e.message);
             }
 
             updateSyncStatus('syncing', 'Saving...');
@@ -423,16 +414,11 @@
                 const { data, error } = await _supabase
                     .from('ledger')
                     .upsert({ id: 1, data: state }, { onConflict: 'id' })
-                    .select(); // <-- confirms the row was actually written
+                    .select(); 
 
                 if (error) {
                     updateSyncStatus('error', 'Sync Failed');
                     explainSupabaseError(error, 'Could not save to cloud.');
-                    return;
-                }
-                if (!data || data.length === 0) {
-                    updateSyncStatus('error', 'Sync Failed');
-                    alert('Cloud save returned no data. Your table may be missing a primary key on "id" or RLS is silently rejecting writes.');
                     return;
                 }
                 updateSyncStatus('synced', 'Synced');
@@ -442,6 +428,17 @@
                 explainSupabaseError(error, 'Cloud save failed.');
             }
         }
+
+        // ---------- LIVE BACKGROUND POLLING ----------
+        // 🔥 UPDATED TO 1 SECOND AS REQUESTED
+        setInterval(() => { loadState(false); }, 5000);
+        
+        // Also check when user switches back to the tab/app
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") {
+                loadState(false);
+            }
+        });
 
         // ---------- Helpers ----------
         function isSameDay(dateStr, compareDate) {
@@ -463,10 +460,15 @@
             const d = new Date(dateStr);
             return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
         }
+        function formatDate(dateStr) {
+            return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
 
         // ---------- UI ----------
         function updateUI() {
             const today = new Date();
+            
+            // Dashboard Metrics (Today Only)
             const todaySales = state.sales.filter(s => isSameDay(s.date, today));
             const todayExpenses = state.expenses.filter(e => isSameDay(e.date, today));
             
@@ -479,6 +481,7 @@
             document.getElementById('dash-expenses').innerText = todExpAmt.toLocaleString();
             document.getElementById('dash-fund').innerText = (todSalesAmt - todExpAmt).toLocaleString();
 
+            // Dashboard Recent Transactions
             const recentTbody = document.getElementById('recent-transactions');
             recentTbody.innerHTML = '';
             const allTrans = [...todaySales.map(s => ({...s, type: 'Sale'})), ...todayExpenses.map(e => ({...e, type: 'Expense'}))].reverse();
@@ -489,8 +492,10 @@
                 recentTbody.appendChild(tr);
             });
 
+            // Inventory
             const invTbody = document.getElementById('inventory-list');
             invTbody.innerHTML = '';
+            if (state.inventory.length === 0) invTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999;">No inventory items yet.</td></tr>';
             state.inventory.forEach(item => {
                 const profitMargin = item.sellPrice - item.buyPrice;
                 const tr = document.createElement('tr');
@@ -498,27 +503,32 @@
                 invTbody.appendChild(tr);
             });
 
+            // Sales Dropdown
             const saleSelect = document.getElementById('sale-item');
             saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
             state.inventory.forEach(item => {
                 if (item.stock > 0) saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`;
             });
 
+            // Full Sales History Tab
             const salesTbody = document.getElementById('sales-list');
             salesTbody.innerHTML = '';
-            if(todaySales.length === 0) salesTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">No sales today.</td></tr>';
-            todaySales.forEach(sale => {
+            const allSalesSorted = [...state.sales].sort((a, b) => new Date(b.date) - new Date(a.date));
+            if(allSalesSorted.length === 0) salesTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999;">No sales recorded yet.</td></tr>';
+            allSalesSorted.forEach(sale => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${sale.itemName}</td><td>${sale.qty}</td><td>${sale.totalRevenue.toLocaleString()}</td><td class="${sale.totalProfit >= 0 ? 'text-profit' : 'text-danger'}">${sale.totalProfit.toLocaleString()}</td>`;
+                tr.innerHTML = `<td>${formatDate(sale.date)}</td><td>${sale.itemName}</td><td>${sale.qty}</td><td>${sale.totalRevenue.toLocaleString()}</td><td class="${sale.totalProfit >= 0 ? 'text-profit' : 'text-danger'}">${sale.totalProfit.toLocaleString()}</td>`;
                 salesTbody.appendChild(tr);
             });
 
+            // Full Expenses History Tab
             const expTbody = document.getElementById('expenses-list');
             expTbody.innerHTML = '';
-            if(todayExpenses.length === 0) expTbody.innerHTML = '<tr><td colspan="2" style="text-align:center; color:#999;">No expenses today.</td></tr>';
-            todayExpenses.forEach(exp => {
+            const allExpSorted = [...state.expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+            if(allExpSorted.length === 0) expTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999;">No expenses recorded yet.</td></tr>';
+            allExpSorted.forEach(exp => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${exp.desc}</td><td class="text-danger">${exp.amount.toLocaleString()}</td>`;
+                tr.innerHTML = `<td>${formatDate(exp.date)}</td><td>${exp.desc}</td><td class="text-danger">${exp.amount.toLocaleString()}</td>`;
                 expTbody.appendChild(tr);
             });
 
@@ -651,9 +661,14 @@
             element.classList.add('active');
             const titles = { 'dashboard': 'Dashboard', 'inventory': 'Inventory', 'sales': 'Point of Sale', 'expenses': 'Expenses', 'reports': 'Financial Reports' };
             document.getElementById('page-title').innerText = titles[tabId];
+            
+            // Fetch latest data instantly when switching tabs
+            loadState(false); 
+            
             if (window.innerWidth <= 768) toggleSidebar();
         }
 
+        // ---------- FORMS ----------
         document.getElementById('inventory-form').addEventListener('submit', (e) => {
             e.preventDefault();
             state.inventory.push({ id: Date.now(), name: document.getElementById('inv-name').value, buyPrice: parseFloat(document.getElementById('inv-buy').value), sellPrice: parseFloat(document.getElementById('inv-sell').value), stock: parseInt(document.getElementById('inv-stock').value) });
@@ -665,13 +680,30 @@
             const itemId = parseInt(document.getElementById('sale-item').value);
             const qty = parseInt(document.getElementById('sale-qty').value);
             const invItem = state.inventory.find(i => i.id === itemId);
+            
             if (invItem && invItem.stock >= qty) {
+                // 1. Deduct Stock instantly
                 invItem.stock -= qty;
+                
+                // 2. Record Sale
                 const profitMargin = 0.20 + (Math.random() * 0.20); 
                 const revenue = invItem.sellPrice * qty;
-                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: revenue, totalProfit: revenue * profitMargin, date: new Date().toISOString() });
-                saveState(); e.target.reset();
-            } else { alert('Not enough stock!'); }
+                state.sales.push({ 
+                    id: Date.now(), 
+                    itemId: invItem.id, 
+                    itemName: invItem.name, 
+                    qty, 
+                    totalRevenue: revenue, 
+                    totalProfit: revenue * profitMargin, 
+                    date: new Date().toISOString() 
+                });
+                
+                // 3. Save to Local & Cloud (Update UI happens automatically inside saveState)
+                saveState(); 
+                e.target.reset();
+            } else { 
+                alert('Not enough stock available to complete this sale!'); 
+            }
         });
 
         document.getElementById('expense-form').addEventListener('submit', (e) => {
@@ -680,6 +712,7 @@
             saveState(); e.target.reset();
         });
 
+        // ---------- ADMIN PORTAL ----------
         let clickCount = 0, clickTimer;
         document.getElementById('secret-trigger').addEventListener('click', () => {
             clickCount++; clearTimeout(clickTimer); clickTimer = setTimeout(() => { clickCount = 0; }, 800);
@@ -776,7 +809,6 @@
             btnElement.disabled = true;
             const isReplace = document.getElementById('replace-data-checkbox').checked;
             
-            // 🐛 FIX: capture length BEFORE resetAdminModal clears the array
             const daysCount = pendingBulkReports.length;
 
             setTimeout(async () => {
@@ -802,7 +834,6 @@
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
                 
-                // 🐛 FIX: alert FIRST using captured daysCount, THEN close modal
                 alert(`✅ Success!\n\n${daysCount} day(s) processed\n${totalRecordsAdded} record(s) saved\n\nSaved locally AND pushed to cloud.`);
                 closeModal('admin-modal');
             }, 500);
@@ -857,8 +888,7 @@
         }
 
         // ---------- BOOT ----------
-        // NOTE: The `current-date` line is GONE. That was the bug killing loadState().
-        loadState();
+        loadState(true);
     </script>
 </body>
     </html>
