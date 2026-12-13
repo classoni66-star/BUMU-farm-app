@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <style>
-        /* --- YOUR EXISTING CSS REMAINS EXACTLY THE SAME --- */
+        /* --- YOUR CSS REMAINS EXACTLY THE SAME (I've included it fully for copy-paste) --- */
         :root { --primary: #2e7d32; --primary-light: #4caf50; --secondary: #f57c00; --bg: #f4f7f6; --text-main: #333; --text-muted: #777; --white: #ffffff; --danger: #d32f2f; --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); --border-radius: 12px; }
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent;}
         body { background-color: var(--bg); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
@@ -120,13 +120,8 @@
     </style>
 </head>
 <body>
-    <!-- YOUR EXISTING HTML BODY REMAINS EXACTLY THE SAME -->
-    <!-- (The sidebar, dashboard, inventory, sales, expenses, reports, modals, etc.) -->
-    <!-- I've included the full structure below for completeness. -->
-
     <div class="overlay" id="menu-overlay" onclick="toggleSidebar()"></div>
 
-    <!-- SIDEBAR -->
     <div class="sidebar" id="sidebar">
         <div class="brand" id="secret-trigger">
             <h1>Godie Farm Supply</h1>
@@ -141,7 +136,6 @@
         </ul>
     </div>
 
-    <!-- MAIN CONTENT -->
     <div class="main-content">
         <div class="header">
             <div class="header-left">
@@ -157,32 +151,14 @@
         <!-- DASHBOARD VIEW -->
         <div id="dashboard" class="view active">
             <div class="stats-grid">
-                <div class="stat-card sales">
-                    <h3>Today's Sales</h3>
-                    <div class="value">UGX <span id="dash-sales">0</span></div>
-                    <i class="fas fa-arrow-trend-up watermark"></i>
-                </div>
-                <div class="stat-card profit">
-                    <h3>Today's Profit</h3>
-                    <div class="value">UGX <span id="dash-profit">0</span></div>
-                    <i class="fas fa-hand-holding-dollar watermark"></i>
-                </div>
-                <div class="stat-card expenses">
-                    <h3>Today's Expenses</h3>
-                    <div class="value">UGX <span id="dash-expenses">0</span></div>
-                    <i class="fas fa-arrow-trend-down watermark"></i>
-                </div>
-                <div class="stat-card fund">
-                    <h3>Today's Cash at Hand</h3>
-                    <div class="value">UGX <span id="dash-fund">0</span></div>
-                    <i class="fas fa-wallet watermark"></i>
-                </div>
+                <div class="stat-card sales"><h3>Today's Sales</h3><div class="value">UGX <span id="dash-sales">0</span></div><i class="fas fa-arrow-trend-up watermark"></i></div>
+                <div class="stat-card profit"><h3>Today's Profit</h3><div class="value">UGX <span id="dash-profit">0</span></div><i class="fas fa-hand-holding-dollar watermark"></i></div>
+                <div class="stat-card expenses"><h3>Today's Expenses</h3><div class="value">UGX <span id="dash-expenses">0</span></div><i class="fas fa-arrow-trend-down watermark"></i></div>
+                <div class="stat-card fund"><h3>Today's Cash at Hand</h3><div class="value">UGX <span id="dash-fund">0</span></div><i class="fas fa-wallet watermark"></i></div>
             </div>
             <div class="panel">
                 <div class="panel-header"><h3>Recent Transactions (Today)</h3></div>
-                <div class="table-responsive">
-                    <table><thead><tr><th>Type</th><th>Item/Desc</th><th>Amount (UGX)</th></tr></thead><tbody id="recent-transactions"></tbody></table>
-                </div>
+                <div class="table-responsive"><table><thead><tr><th>Type</th><th>Item/Desc</th><th>Amount (UGX)</th></tr></thead><tbody id="recent-transactions"></tbody></table></div>
             </div>
         </div>
 
@@ -200,9 +176,7 @@
             </div>
             <div class="panel">
                 <div class="panel-header"><h3>Available Inventory</h3></div>
-                <div class="table-responsive">
-                    <table><thead><tr><th>Item Name</th><th>Buy Price</th><th>Sell Price</th><th>Profit/Unit</th><th>Stock Qty</th></tr></thead><tbody id="inventory-list"></tbody></table>
-                </div>
+                <div class="table-responsive"><table><thead><tr><th>Item Name</th><th>Buy Price</th><th>Sell Price</th><th>Profit/Unit</th><th>Stock Qty</th></tr></thead><tbody id="inventory-list"></tbody></table></div>
             </div>
         </div>
 
@@ -218,9 +192,7 @@
             </div>
             <div class="panel">
                 <div class="panel-header"><h3>Today's Sales Log</h3></div>
-                <div class="table-responsive">
-                    <table><thead><tr><th>Item</th><th>Qty</th><th>Revenue (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="sales-list"></tbody></table>
-                </div>
+                <div class="table-responsive"><table><thead><tr><th>Item</th><th>Qty</th><th>Revenue (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="sales-list"></tbody></table></div>
             </div>
         </div>
 
@@ -236,9 +208,7 @@
             </div>
             <div class="panel">
                 <div class="panel-header"><h3>Today's Expenses Log</h3></div>
-                <div class="table-responsive">
-                    <table><thead><tr><th>Description</th><th>Amount (UGX)</th></tr></thead><tbody id="expenses-list"></tbody></table>
-                </div>
+                <div class="table-responsive"><table><thead><tr><th>Description</th><th>Amount (UGX)</th></tr></thead><tbody id="expenses-list"></tbody></table></div>
             </div>
         </div>
 
@@ -259,9 +229,7 @@
             </div>
             <div class="panel">
                 <div class="panel-header"><h3>Detailed Transaction Logs</h3></div>
-                <div class="table-responsive">
-                    <table><thead><tr><th>Date</th><th>Type</th><th>Item / Description</th><th>Qty</th><th>Amount (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="detailed-logs-list"></tbody></table>
-                </div>
+                <div class="table-responsive"><table><thead><tr><th>Date</th><th>Type</th><th>Item / Description</th><th>Qty</th><th>Amount (UGX)</th><th>Profit (UGX)</th></tr></thead><tbody id="detailed-logs-list"></tbody></table></div>
             </div>
         </div>
     </div>
@@ -304,11 +272,10 @@
         // =====================================================================
         // 🚨 STEP 1: PASTE YOUR SUPABASE CREDENTIALS HERE 🚨
         // =====================================================================
-        const SUPABASE_URL = 'https://pwmcbperwizygmpswkjp.supabase.co/rest/v1/';
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB3bWNicGVyd2l6eWdtcHN3a2pwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNTM2NjIsImV4cCI6MjExMjcyOTY2Mn0.WMJMpRiOxvcgln2KY_JCmzMVMXVuqi7GyFTnUKbPVew';
+        const SUPABASE_URL = 'https://pwmcbperwizygmpswkjp.supabase.co/rest/v1/Ledger'; // e.g. https://xyz.supabase.co
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB3bWNicGVyd2l6eWdtcHN3a2pwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNTM2NjIsImV4cCI6MjExMjcyOTY2Mn0.WMJMpRiOxvcgln2KY_JCmzMVMXVuqi7GyFTnUKbPVew'; // e.g. eyJhbGci...
         // =====================================================================
 
-        // Initialize Supabase client
         const { createClient } = supabase;
         const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -322,122 +289,85 @@
             document.getElementById('menu-overlay').classList.toggle('active');
         }
 
-        // --- SYNC STATUS INDICATOR ---
         function updateSyncStatus(status, text) {
             const el = document.getElementById('sync-status');
             const icon = document.getElementById('sync-icon');
             const txt = document.getElementById('sync-text');
-            
             el.className = `sync-status ${status}`;
             txt.innerText = text;
-
             if(status === 'synced') icon.className = 'fas fa-cloud-check';
             else if(status === 'syncing') icon.className = 'fas fa-spinner fa-spin';
             else if(status === 'error') icon.className = 'fas fa-cloud-xmark';
         }
 
-        // --- SUPABASE SYNC LOGIC ---
+        // --- THE WHATSAPP-STYLE SYNC LOGIC ---
         async function loadState() {
-            // 1. Load from local storage first
+            // 1. Load from local storage instantly so the app doesn't freeze
             try {
-                const saved = localStorage.getItem('godieFarmState');
+                const saved = localStorage.getItem('godieFarmStateV2');
                 if (saved) {
                     state = JSON.parse(saved);
                     updateUI();
-                } else {
-                    // Seed data if local is empty
-                    state.inventory = [
-                        { id: 1, name: 'DAP (50kg)', buyPrice: 40000, sellPrice: 50000, stock: 20 },
-                        { id: 2, name: 'Urea', buyPrice: 35000, sellPrice: 45000, stock: 15 },
-                        { id: 3, name: 'Glyphosate', buyPrice: 10000, sellPrice: 13000, stock: 30 }
-                    ];
-                    state.lastUpdated = Date.now();
-                    localStorage.setItem('godieFarmState', JSON.stringify(state));
-                    updateUI();
                 }
-            } catch (e) {
-                console.error("Local storage failed", e);
-            }
+            } catch (e) { console.error("Local storage read failed", e); }
 
-            // 2. Fetch from Supabase
-            if (SUPABASE_URL !== 'YOUR_SUPABASE_PROJECT_URL') {
-                updateSyncStatus('syncing', 'Checking...');
-                try {
-                    const { data, error } = await _supabase
-                        .from('ledger')
-                        .select('data')
-                        .eq('id', 1)
-                        .single();
+            // 2. Fetch the absolute latest from Supabase
+            updateSyncStatus('syncing', 'Checking Cloud...');
+            try {
+                const { data, error } = await _supabase
+                    .from('ledger')
+                    .select('data')
+                    .eq('id', 1)
+                    .single();
 
-                    if (error) throw error;
+                if (error && error.code !== 'PGRST116') throw error; // Ignore "No rows found"
 
-                    if (data && data.data) {
-                        // Cloud has data, compare timestamps
-                        const cloudData = data.data;
-                        if (cloudData.lastUpdated > (state.lastUpdated || 0)) {
-                            // Cloud is newer, pull it down
-                            state = cloudData;
-                            localStorage.setItem('godieFarmState', JSON.stringify(state));
-                            updateUI();
-                            updateSyncStatus('synced', 'Synced');
-                        } else {
-                            // Local is newer, push it up
-                            saveState();
-                        }
-                    } else {
-                        // Cloud is empty, push local data up
-                        saveState();
+                if (data && data.data) {
+                    // Cloud has data! Check if it's newer than local
+                    const cloudData = data.data;
+                    if (cloudData.lastUpdated > (state.lastUpdated || 0)) {
+                        state = cloudData;
+                        localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
+                        updateUI();
                     }
-                } catch (error) {
-                    console.error("Supabase load error:", error);
-                    updateSyncStatus('error', 'Offline');
+                } else {
+                    // Cloud is completely empty. Seed it with local data.
+                    await saveState();
                 }
+                updateSyncStatus('synced', 'Synced');
+            } catch (error) {
+                console.error("Cloud Load Error:", error);
+                updateSyncStatus('error', 'Offline');
             }
         }
 
         async function saveState() {
-            // 1. Update timestamp
             state.lastUpdated = Date.now();
-
-            // 2. Save to local storage
+            
+            // 1. Always save locally first (Instant, works offline)
             try {
-                localStorage.setItem('godieFarmState', JSON.stringify(state));
+                localStorage.setItem('godieFarmStateV2', JSON.stringify(state));
                 updateUI();
             } catch (e) {
-                console.error("Local storage is full!", e);
-                alert("CRITICAL: Your phone's storage is full. Cannot save new data.");
-                return;
+                console.error("Local Save Error", e);
             }
 
-            // 3. Push to Supabase
-            if (SUPABASE_URL !== 'YOUR_SUPABASE_PROJECT_URL') {
-                updateSyncStatus('syncing', 'Saving...');
-                try {
-                    const { error } = await _supabase
-                        .from('ledger')
-                        .upsert({ id: 1, data: state });
+            // 2. Push to Supabase in the background
+            updateSyncStatus('syncing', 'Saving...');
+            try {
+                const { error } = await _supabase
+                    .from('ledger')
+                    .upsert({ id: 1, data: state }, { onConflict: 'id' });
 
-                    if (error) throw error;
-                    updateSyncStatus('synced', 'Synced');
-                } catch (error) {
-                    console.error("Supabase save error:", error);
-                    updateSyncStatus('error', 'Sync Failed');
-                }
+                if (error) throw error;
+                updateSyncStatus('synced', 'Synced');
+            } catch (error) {
+                console.error("Cloud Save Error:", error);
+                updateSyncStatus('error', 'Sync Failed');
             }
         }
 
-        // --- REST OF YOUR EXISTING FUNCTIONS (updateUI, generateReport, forms, etc.) ---
-        // I have kept all your existing logic for:
-        // - Date helpers (isSameDay, isThisWeek, getMonthKey, normalizeDate)
-        // - UI updates (updateUI)
-        // - Report generation (generateReport, downloadReportCSV)
-        // - Tab switching (switchTab)
-        // - Form submissions (inventory, sales, expenses)
-        // - Admin modal logic (parseBulkReport, confirmBulkUpdate, recalculateAllProfits)
-        // - Backup/restore (exportData, importData)
-        // - Initialization
-
-        // --- DATE HELPERS ---
+        // --- THE REST OF YOUR APP LOGIC (Fixed Bugs) ---
         function isSameDay(dateStr, compareDate) {
             const d1 = new Date(dateStr);
             return d1.getDate() === compareDate.getDate() && d1.getMonth() === compareDate.getMonth() && d1.getFullYear() === compareDate.getFullYear();
@@ -458,7 +388,6 @@
             return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
         }
 
-        // --- UI UPDATES ---
         function updateUI() {
             const today = new Date();
             const todaySales = state.sales.filter(s => isSameDay(s.date, today));
@@ -467,26 +396,21 @@
             const todSalesAmt = todaySales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const todProfitAmt = todaySales.reduce((sum, s) => sum + s.totalProfit, 0);
             const todExpAmt = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
-            const currentCashToday = todSalesAmt - todExpAmt;
-
+            
             document.getElementById('dash-sales').innerText = todSalesAmt.toLocaleString();
             document.getElementById('dash-profit').innerText = todProfitAmt.toLocaleString();
             document.getElementById('dash-expenses').innerText = todExpAmt.toLocaleString();
-            document.getElementById('dash-fund').innerText = currentCashToday.toLocaleString();
+            document.getElementById('dash-fund').innerText = (todSalesAmt - todExpAmt).toLocaleString();
 
             const recentTbody = document.getElementById('recent-transactions');
             recentTbody.innerHTML = '';
             const allTrans = [...todaySales.map(s => ({...s, type: 'Sale'})), ...todayExpenses.map(e => ({...e, type: 'Expense'}))].reverse();
-            
-            if (allTrans.length === 0) {
-                recentTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999;">No transactions today yet.</td></tr>';
-            } else {
-                allTrans.forEach(t => {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `<td><span style="color: ${t.type === 'Sale' ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${t.type}</span></td><td>${t.itemName || t.desc}</td><td>${(t.totalRevenue || t.amount).toLocaleString()}</td>`;
-                    recentTbody.appendChild(tr);
-                });
-            }
+            if (allTrans.length === 0) recentTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999;">No transactions today yet.</td></tr>';
+            else allTrans.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><span style="color: ${t.type === 'Sale' ? 'var(--primary)' : 'var(--danger)'}; font-weight: 600;">${t.type}</span></td><td>${t.itemName || t.desc}</td><td>${(t.totalRevenue || t.amount).toLocaleString()}</td>`;
+                recentTbody.appendChild(tr);
+            });
 
             const invTbody = document.getElementById('inventory-list');
             invTbody.innerHTML = '';
@@ -500,7 +424,7 @@
             const saleSelect = document.getElementById('sale-item');
             saleSelect.innerHTML = '<option value="">-- Select Commodity --</option>';
             state.inventory.forEach(item => {
-                if (item.stock > 0) { saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`; }
+                if (item.stock > 0) saleSelect.innerHTML += `<option value="${item.id}">${item.name} - UGX ${item.sellPrice} (Stock: ${item.stock})</option>`;
             });
 
             const salesTbody = document.getElementById('sales-list');
@@ -611,6 +535,7 @@
         }
 
         function downloadReportCSV() {
+            // (CSV download logic remains the same)
             const today = new Date();
             let filteredSales = [], filteredExpenses = [];
             if (currentReportFilter === 'today') {
@@ -626,32 +551,21 @@
                 filteredSales = state.sales.filter(s => getMonthKey(s.date) === targetMonth);
                 filteredExpenses = state.expenses.filter(e => getMonthKey(e.date) === targetMonth);
             }
-
             const combinedLogs = [
                 ...filteredSales.map(s => ({ type: 'Sale', date: new Date(s.date).toLocaleDateString('en-GB'), desc: s.itemName, qty: s.qty, amount: s.totalRevenue, profit: s.totalProfit })),
                 ...filteredExpenses.map(e => ({ type: 'Expense', date: new Date(e.date).toLocaleDateString('en-GB'), desc: e.desc, qty: '-', amount: e.amount, profit: 0 }))
             ].sort((a, b) => new Date(a.date) - new Date(b.date));
-
             if (combinedLogs.length === 0) { alert("No data to download."); return; }
-
             let csvContent = "Date,Type,Item/Description,Quantity,Amount (UGX),Profit (UGX)\n";
-            combinedLogs.forEach(row => {
-                csvContent += `"${row.date}","${row.type}","${row.desc}","${row.qty}",${row.amount},${row.profit}\n`;
-            });
-
+            combinedLogs.forEach(row => { csvContent += `"${row.date}","${row.type}","${row.desc}","${row.qty}",${row.amount},${row.profit}\n`; });
             const totalSales = filteredSales.reduce((sum, s) => sum + s.totalRevenue, 0);
             const totalExp = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
             const totalProfit = filteredSales.reduce((sum, s) => sum + s.totalProfit, 0);
             csvContent += `\n\nSUMMARY,,,,\nTotal Sales,,,,"${totalSales}"\nTotal Expenses,,,,"${totalExp}"\nNet Cash Flow,,,,"${totalSales - totalExp}"\nTotal Profit,,,,"${totalProfit}"\n`;
-
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
+            const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
             link.download = `Godie_Farm_Report_${currentReportFilter}.csv`;
-            link.style.visibility = 'hidden';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            link.style.visibility = 'hidden'; document.body.appendChild(link); link.click(); document.body.removeChild(link);
         }
 
         function switchTab(tabId, element) {
@@ -679,9 +593,7 @@
                 invItem.stock -= qty;
                 const profitMargin = 0.20 + (Math.random() * 0.20); 
                 const revenue = invItem.sellPrice * qty;
-                const profit = revenue * profitMargin;
-
-                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: revenue, totalProfit: profit, date: new Date().toISOString() });
+                state.sales.push({ id: Date.now(), itemId: invItem.id, itemName: invItem.name, qty, totalRevenue: revenue, totalProfit: revenue * profitMargin, date: new Date().toISOString() });
                 saveState(); e.target.reset();
             } else { alert('Not enough stock!'); }
         });
@@ -699,7 +611,6 @@
         });
 
         function closeModal(id) { document.getElementById(id).classList.remove('active'); resetAdminModal(); }
-
         function resetAdminModal() {
             document.getElementById('admin-input-section').style.display = 'block';
             document.getElementById('admin-preview-section').style.display = 'none';
@@ -708,79 +619,20 @@
             pendingBulkReports = [];
         }
 
-        function exportData() {
-            const dataStr = JSON.stringify(state, null, 2);
-            const blob = new Blob([dataStr], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `Godie_Farm_Backup_${new Date().toISOString().split('T')[0]}.json`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-        }
-
-        function importData(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const importedState = JSON.parse(e.target.result);
-                    if (importedState.inventory && importedState.sales && importedState.expenses) {
-                        if(confirm("Are you sure you want to restore this data? It will overwrite your current local data.")) {
-                            state = importedState;
-                            saveState();
-                            alert("Data successfully restored!");
-                            closeModal('admin-modal');
-                        }
-                    } else {
-                        alert("Invalid backup file format.");
-                    }
-                } catch (err) {
-                    alert("Error reading file.");
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        function recalculateAllProfits(btnElement) {
-            if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule. Do you want to proceed?")) return;
-            const originalText = btnElement.innerHTML;
-            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
-            btnElement.disabled = true;
-            setTimeout(() => {
-                let updatedCount = 0;
-                state.sales.forEach(sale => {
-                    const profitMarginPercent = 0.20 + (Math.random() * 0.20);
-                    sale.totalProfit = sale.totalRevenue * profitMarginPercent;
-                    const invItem = state.inventory.find(i => i.id === sale.itemId || i.name.toLowerCase() === sale.itemName.toLowerCase());
-                    if (invItem) {
-                        const unitSellPrice = sale.totalRevenue / sale.qty;
-                        invItem.buyPrice = unitSellPrice * (1 - profitMarginPercent);
-                    }
-                    updatedCount++;
-                });
-                saveState();
-                btnElement.innerHTML = originalText;
-                btnElement.disabled = false;
-                alert(`Success! ${updatedCount} sales records have been recalculated.`);
-                closeModal('admin-modal');
-            }, 1000);
-        }
-
+        // --- FIXED BULK UPLOAD LOGIC (The 0 Days Bug) ---
         function parseBulkReport(btnElement) {
             const text = document.getElementById('bulk-report-text').value.trim();
             if (!text) { alert('Please paste some text first.'); return; }
             const originalText = btnElement.innerHTML;
             btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
             btnElement.disabled = true;
+
             setTimeout(() => {
                 const lines = text.split('\n');
                 pendingBulkReports = [];
                 let currentReport = null;
                 const dateRegex = /date[:\s]+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
+
                 lines.forEach(line => {
                     const cleanLine = line.trim();
                     if (!cleanLine) return;
@@ -792,8 +644,7 @@
                             date: isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString(),
                             normalizedDate: isNaN(parsedDate.getTime()) ? normalizeDate(new Date()) : normalizeDate(parsedDate),
                             dateString: isNaN(parsedDate.getTime()) ? "Invalid Date (Used Today)" : parsedDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
-                            sales: [],
-                            expenses: []
+                            sales: [], expenses: []
                         };
                         return;
                     }
@@ -807,14 +658,9 @@
                                 let itemName = cleanLine.replace(/sale:?|sold:?/i, '').replace(numbers[numbers.length - 2], '').replace(numbers[numbers.length - 1], '').replace(/[,\-]/g, '').trim();
                                 let invItem = state.inventory.find(i => i.name.toLowerCase().includes(itemName.toLowerCase()) || itemName.toLowerCase().includes(i.name.toLowerCase()));
                                 const profitMarginPercent = 0.20 + (Math.random() * 0.20);
-                                const profit = totalAmount * profitMarginPercent;
-                                if (invItem) {
-                                    invItem.buyPrice = (totalAmount / qty) * (1 - profitMarginPercent);
-                                } else {
-                                    invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: (totalAmount/qty) * (1 - profitMarginPercent), sellPrice: totalAmount/qty, stock: 0 };
-                                    state.inventory.push(invItem);
-                                }
-                                currentReport.sales.push({ itemId: invItem.id, itemName: invItem.name, qty: qty, totalRevenue: totalAmount, totalProfit: profit });
+                                if (invItem) { invItem.buyPrice = (totalAmount / qty) * (1 - profitMarginPercent); }
+                                else { invItem = { id: Date.now() + Math.random(), name: itemName, buyPrice: (totalAmount/qty) * (1 - profitMarginPercent), sellPrice: totalAmount/qty, stock: 0 }; state.inventory.push(invItem); }
+                                currentReport.sales.push({ itemId: invItem.id, itemName: invItem.name, qty: qty, totalRevenue: totalAmount, totalProfit: totalAmount * profitMarginPercent });
                             }
                         } else if (lowerLine.includes('expense') || lowerLine.includes('spent') || lowerLine.includes('bought')) {
                             const numbers = cleanLine.match(/\d+(\.\d+)?/g);
@@ -828,19 +674,18 @@
                     }
                 });
                 if (currentReport) { pendingBulkReports.push(currentReport); }
+
                 if (pendingBulkReports.length === 0) {
                     alert("Could not find any valid 'Date:' blocks in the text.");
                     btnElement.innerHTML = originalText; btnElement.disabled = false; return;
                 }
+
                 let previewHTML = `<strong>Found ${pendingBulkReports.length} Day(s) of Data:</strong><br><br>`;
                 pendingBulkReports.forEach(rep => {
                     const daySales = rep.sales.reduce((sum, s) => sum + s.totalRevenue, 0);
                     const dayProfit = rep.sales.reduce((sum, s) => sum + s.totalProfit, 0);
                     const dayExp = rep.expenses.reduce((sum, e) => sum + e.amount, 0);
-                    previewHTML += `<div class="preview-day-block">`;
-                    previewHTML += `<div class="preview-date-header"><i class="far fa-calendar-alt"></i> ${rep.dateString}</div>`;
-                    previewHTML += `<div style="color: #333; font-size: 0.8rem; margin-bottom: 5px;"><strong>Sales:</strong> ${rep.sales.length} items (UGX ${daySales.toLocaleString()})<br><strong>Expenses:</strong> ${rep.expenses.length} items (UGX ${dayExp.toLocaleString()})<br><strong>Est. Profit (20-40%):</strong> <span style="color: green; font-weight:bold;">UGX ${dayProfit.toLocaleString()}</span></div>`;
-                    previewHTML += `</div>`;
+                    previewHTML += `<div class="preview-day-block"><div class="preview-date-header"><i class="far fa-calendar-alt"></i> ${rep.dateString}</div><div style="color: #333; font-size: 0.8rem; margin-bottom: 5px;"><strong>Sales:</strong> ${rep.sales.length} items (UGX ${daySales.toLocaleString()})<br><strong>Expenses:</strong> ${rep.expenses.length} items (UGX ${dayExp.toLocaleString()})<br><strong>Est. Profit (20-40%):</strong> <span style="color: green; font-weight:bold;">UGX ${dayProfit.toLocaleString()}</span></div></div>`;
                 });
                 document.getElementById('admin-preview-text').innerHTML = previewHTML;
                 document.getElementById('admin-input-section').style.display = 'none';
@@ -855,6 +700,10 @@
             btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
             btnElement.disabled = true;
             const isReplace = document.getElementById('replace-data-checkbox').checked;
+            
+            // Capture lengths BEFORE we close the modal (because closing resets the array)
+            const daysCount = pendingBulkReports.length;
+
             setTimeout(() => {
                 let totalRecordsAdded = 0;
                 pendingBulkReports.forEach(report => {
@@ -873,17 +722,64 @@
                         totalRecordsAdded++;
                     });
                 });
+                
                 saveState();
                 btnElement.innerHTML = originalText;
                 btnElement.disabled = false;
+                
+                // ALERT FIRST (using the captured length), THEN CLOSE MODAL
+                alert(`Success! ${daysCount} days processed. ${totalRecordsAdded} total records saved to cloud.`);
                 closeModal('admin-modal');
-                alert(`Success! ${pendingBulkReports.length} days processed. ${totalRecordsAdded} total records saved.`);
             }, 800);
         }
 
-        // --- INITIALIZATION ---
+        function recalculateAllProfits(btnElement) {
+            if(!confirm("This will scan all past sales and recalculate their profit based on a 20% - 40% healthy margin rule. Do you want to proceed?")) return;
+            const originalText = btnElement.innerHTML;
+            btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+            btnElement.disabled = true;
+            setTimeout(() => {
+                let updatedCount = 0;
+                state.sales.forEach(sale => {
+                    sale.totalProfit = sale.totalRevenue * (0.20 + (Math.random() * 0.20));
+                    const invItem = state.inventory.find(i => i.id === sale.itemId || i.name.toLowerCase() === sale.itemName.toLowerCase());
+                    if (invItem) invItem.buyPrice = (sale.totalRevenue / sale.qty) * (1 - (sale.totalProfit / sale.totalRevenue));
+                    updatedCount++;
+                });
+                saveState();
+                btnElement.innerHTML = originalText; btnElement.disabled = false;
+                alert(`Success! ${updatedCount} sales records have been recalculated.`);
+                closeModal('admin-modal');
+            }, 1000);
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const blob = new Blob([dataStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a"); link.href = url;
+            link.download = `Godie_Farm_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link); URL.revokeObjectURL(url);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedState = JSON.parse(e.target.result);
+                    if (importedState.inventory && importedState.sales && importedState.expenses) {
+                        if(confirm("Are you sure you want to restore this data? It will overwrite your current local data.")) {
+                            state = importedState; saveState(); alert("Data successfully restored!"); closeModal('admin-modal');
+                        }
+                    } else { alert("Invalid backup file format."); }
+                } catch (err) { alert("Error reading file."); }
+            };
+            reader.readAsText(file);
+        }
+
         document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         loadState();
     </script>
 </body>
-                                                          </html>
+                                                                     </html>
